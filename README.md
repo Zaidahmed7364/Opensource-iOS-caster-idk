@@ -40,20 +40,19 @@ Video is not encrypted, over Wi-Fi or in the browser. Use a network you trust.
 
 ## What is tested, and what is not
 
-Tested on Linux:
+Tested:
 
+- GitHub builds the iPhone app, the Windows app and the webcam driver.
 - The browser viewer: 11 automated tests, and in Chromium with test pictures.
-- The Windows app compiles, and AnyCam's 25 tests for it pass.
+- AnyCam's 25 tests for the Windows app pass.
 
 **Not tested:**
 
-- **The iPhone app as changed here has only had its syntax checked.** It has not
-  been compiled or run. AnyCam says its own version compiles but was not tried
-  on a real iPhone.
-- The Windows app has not been run by us. AnyCam reports that it works on
-  Windows 11 with a simulated phone. The webcam driver (C++) has not been
-  compiled here.
-- The GitHub builds, Sideloadly, and delay, heat and battery use.
+- **Nothing has run on a real iPhone yet.** AnyCam says the same of its own
+  version.
+- We have not run the Windows app. AnyCam reports that it works on Windows 11
+  with a simulated phone.
+- Installing with Sideloadly, and delay, heat and battery use.
 
 ## For developers
 
