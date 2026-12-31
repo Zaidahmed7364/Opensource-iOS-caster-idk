@@ -1,0 +1,35 @@
+name: iOS app
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - name: Test the streaming code
+        run: swift test --package-path ios/StreamCore
+      - name: Create the Xcode project
+        run: |
+          brew install xcodegen
+          xcodegen --spec ios/project.yml
+      - name: Build the app without signing it
+        run: |
+          xcodebuild -version
+          xcodebuild build -project ios/OpenCaster.xcodeproj -scheme OpenCaster \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO
+      - name: Pack the .ipa
+        run: |
+          mkdir -p build/Payload
+          cp -R build/Build/Products/Release-iphoneos/OpenCaster.app build/Payload/
+          cd build && zip -qry OpenCaster-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v6
+        with:
+          name: OpenCaster-unsigned-ipa
+          path: build/OpenCaster-unsigned.ipa
+          if-no-files-found: error

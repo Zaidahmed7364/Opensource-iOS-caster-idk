@@ -1,0 +1,31 @@
+# XcodeGen turns this into OpenCaster.xcodeproj: run `xcodegen` in this folder.
+name: OpenCaster
+options:
+  deploymentTarget:
+    iOS: "17.0"
+packages:
+  StreamCore:
+    path: StreamCore
+targets:
+  OpenCaster:
+    type: application
+    platform: iOS
+    sources: [OpenCaster]
+    dependencies:
+      - package: StreamCore
+    scheme: {}
+    settings:
+      base:
+        # Change this to something of your own if Xcode says it is taken.
+        PRODUCT_BUNDLE_IDENTIFIER: org.opencaster.ios
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: OpenCaster
+        INFOPLIST_KEY_NSCameraUsageDescription: Your camera picture is sent to computers on your network that have the access code.
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
