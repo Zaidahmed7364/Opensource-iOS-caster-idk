@@ -52,7 +52,8 @@ final class HostConnection: @unchecked Sendable {
 
     var remoteDescription: String {
         if case let .hostPort(host, _) = connection.endpoint {
-            return "\(host)"
+            // An IPv4 or IPv6 address can end in "%en0", the interface it came in on.
+            return "\(host)".split(separator: "%").first.map(String.init) ?? "\(host)"
         }
         return "\(connection.endpoint)"
     }

@@ -30,3 +30,7 @@ Payload/
 # OS
 .DS_Store
 Thumbs.db
+
+# Swift package builds
+.build/
+.swiftpm/

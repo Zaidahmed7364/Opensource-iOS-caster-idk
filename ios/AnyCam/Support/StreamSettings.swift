@@ -67,6 +67,12 @@ enum StoredSettings {
         set { defaults.set(newValue, forKey: "stopWhenDisconnected") }
     }
 
+    /// Kept between launches, so an address saved in OBS keeps working.
+    static var browserCode: String? {
+        get { defaults.string(forKey: "browserCode") }
+        set { defaults.set(newValue, forKey: "browserCode") }
+    }
+
     static var showPreview: Bool {
         get { defaults.object(forKey: "showPreview") as? Bool ?? true }
         set { defaults.set(newValue, forKey: "showPreview") }

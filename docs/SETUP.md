@@ -9,8 +9,7 @@ You need:
 ## 1. Windows app
 
 1. Download **AnyCam-Windows-x64.zip**:
-   - from the [latest Windows build](https://github.com/kalyancodedifficult/AnyCam/actions/workflows/windows.yml) (open the newest green run → *Artifacts*; you must be signed in to GitHub), or
-   - from the project's *Releases* page once a version is tagged.
+   - from the [latest Windows build](https://github.com/Zaidahmed7364/Opensource-iOS-caster-idk/actions/workflows/windows.yml) (open the newest green run → *Artifacts*; you must be signed in to GitHub).
 2. Extract it to a folder you keep, e.g. `C:\Tools\AnyCam`.
 3. Run **AnyCam.exe**.
 4. Open the **Output** tab → **Install virtual camera** and approve the Windows admin prompt.
@@ -28,7 +27,7 @@ AnyCam isn't on the App Store, so you install it with your own Apple ID. Apple l
 After that the app stops opening until you refresh it (Sideloadly and AltStore can do this automatically).
 A paid Apple Developer account makes the signature last a year.
 
-1. Download **AnyCam-unsigned.ipa** from the [latest iOS build](https://github.com/kalyancodedifficult/AnyCam/actions/workflows/ios.yml) (*Artifacts*, then unzip it) or from *Releases*.
+1. Download **AnyCam-unsigned.ipa** from the [latest iOS build](https://github.com/Zaidahmed7364/Opensource-iOS-caster-idk/actions/workflows/ios.yml) (*Artifacts*, then unzip it).
 2. Install **[Sideloadly](https://sideloadly.io)** on the PC (follow its instructions to install iTunes and iCloud from apple.com).
 3. Connect the iPhone with USB, unlock it and tap **Trust This Computer**.
 4. In Sideloadly, drop in `AnyCam-unsigned.ipa`, enter your Apple ID and click **Start**.
@@ -48,6 +47,16 @@ To avoid the weekly expiry, turn on Sideloadly's *automatic refresh*, or use [Al
 3. **USB:** plug the iPhone in; "iPhone (USB)" appears in the list. USB has the lowest delay and no Wi-Fi hiccups.
 
 The phone shows a red border while an app is using the AnyCam camera or you're recording (a tally light).
+
+The first time a PC connects over Wi-Fi, the phone asks whether to let it use the camera. Tap **Allow**. The phone asks
+again after AnyCam has been closed. USB does not ask.
+
+### Without the PC app
+
+Turn on **Watch in a web browser** on the phone, open the address it shows (such as `http://192.168.1.23:8080`) on any
+computer on the same Wi-Fi, and type the code. This needs no Windows 11 and no installation, but has no sound, is at
+most 1280 pixels wide, and is not a camera that Teams or Zoom can see. For OBS, add a **Browser** source with the
+address shown under the picture. OBS can pass it on with **Start Virtual Camera**.
 
 ## 4. Use it
 
@@ -87,6 +96,7 @@ Recordings made with AnyCam's Record button already include the iPhone audio.
 | Problem | Fix |
 |---|---|
 | The PC doesn't see the phone on Wi-Fi | Same network? Guest networks often block devices from seeing each other. Turn off VPNs. Check *iPhone Settings › AnyCam › Local Network*. Use **Connect by IP**. |
+| The phone refuses the PC without asking | You tapped *Don't Allow* earlier. Close AnyCam on the phone completely and open it again. |
 | "iPhone (USB)" doesn't appear | Install iTunes from apple.com, unlock the phone and tap *Trust*. Try another cable or port. |
 | No "AnyCam" camera in apps | Output tab › *Install virtual camera*; make sure desktop apps may use the camera (step 1.5); restart the app. |
 | The app shows "Start AnyCam on this PC…" | That's the virtual camera's placeholder: AnyCam Desktop isn't running or no phone is connected. |

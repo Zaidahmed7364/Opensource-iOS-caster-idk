@@ -11,6 +11,9 @@ final class StreamPipeline: CameraControllerDelegate {
     /// codec, width, height of a newly started bitstream (video queue).
     var onVideoFormat: ((String, Int, Int) -> Void)?
 
+    /// Also gets every picture, whether or not a PC is connected.
+    let browser = BrowserServer()
+
     private let lock = NSLock()
     private var connection: HostConnection?
     private var settings = StreamSettings()
@@ -80,6 +83,7 @@ final class StreamPipeline: CameraControllerDelegate {
 
     func camera(_ camera: CameraController, didOutputVideo sampleBuffer: CMSampleBuffer) {
         guard let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
+        browser.offer(pixelBuffer)
 
         lock.lock()
         let connection = self.connection

@@ -12,6 +12,7 @@ struct ContentView: View {
                 header
                 content
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                BrowserCard()
                 footer
             }
             .padding(.horizontal, 20)
@@ -28,6 +29,18 @@ struct ContentView: View {
                     .strokeBorder(Color.red, lineWidth: 8)
                     .ignoresSafeArea()
                     .allowsHitTesting(false)
+            }
+        }
+        .alert("Let this PC use the camera?", isPresented: .constant(model.pendingHost != nil),
+               presenting: model.pendingHost) { _ in
+            Button("Allow") { model.answerPendingHost(allow: true) }
+            Button("Don't Allow", role: .cancel) { model.answerPendingHost(allow: false) }
+        } message: { host in
+            Text("\(host.name ?? "A PC") at \(host.address) wants to see your camera and hear your microphone. Your answer counts until you close AnyCam.")
+        }
+        .onChange(of: model.pendingHost?.address) { _, address in
+            if address != nil {
+                showSettings = false // an open sheet would hide the question
             }
         }
         .statusBarHidden(model.isDimmed)
@@ -57,12 +70,19 @@ struct ContentView: View {
         if model.isStreaming && model.showPreview {
             CameraPreviewView(session: model.camera.session, cameraID: model.activeCameraID)
                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .overlay(alignment: .bottomTrailing) {
+                    RoundButton(systemImage: "arrow.triangle.2.circlepath.camera", label: "Switch camera") {
+                        model.switchCamera()
+                    }
+                    .background(.black.opacity(0.5), in: Circle())
+                    .padding(12)
+                }
         } else if model.isStreaming {
             VStack(spacing: 12) {
                 Image(systemName: "video.fill")
                     .font(.system(size: 44))
                     .foregroundStyle(.secondary)
-                Text("Streaming to your PC")
+                Text("The camera is on")
                     .font(.title3.weight(.semibold))
                 Text("Preview hidden to save battery.")
                     .foregroundStyle(.secondary)
@@ -167,6 +187,52 @@ private struct WaitingView: View {
             }
             .frame(maxWidth: 520)
             .frame(maxWidth: .infinity)
+        }
+    }
+}
+
+/// Watching in a web browser, for computers without the AnyCam app.
+private struct BrowserCard: View {
+    @EnvironmentObject private var model: AppModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Toggle("Watch in a web browser", isOn: Binding(
+                get: { model.isBrowserOn }, set: { model.setBrowser(on: $0) }))
+                .disabled(model.permissionProblem != nil)
+            if model.isBrowserOn {
+                details
+            }
+        }
+        .padding()
+        .frame(maxWidth: 520)
+        .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    @ViewBuilder
+    private var details: some View {
+        if case .failed(let reason) = model.browserState {
+            Text("Browser viewing couldn't start: \(reason)")
+                .font(.footnote)
+                .foregroundStyle(.orange)
+        } else if model.addresses.isEmpty {
+            Text("Join a Wi‑Fi network, or turn on Personal Hotspot.")
+                .font(.footnote)
+        } else {
+            ForEach(model.addresses, id: \.self) { address in
+                Text(verbatim: "http://\(address):\(BrowserServer.port)")
+                    .font(.body.monospaced())
+                    .textSelection(.enabled)
+            }
+            HStack {
+                Text("Code \(Text(model.browserCode).monospaced().bold())")
+                Button("New code") { model.makeNewBrowserCode() }
+                    .font(.footnote)
+                Spacer()
+                Text("Viewers: \(model.browserViewers)")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
         }
     }
 }

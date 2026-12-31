@@ -1,6 +1,6 @@
 name: AnyCam
 options:
-  bundleIdPrefix: io.github.kalyancodedifficult
+  bundleIdPrefix: io.github.zaidahmed7364
   deploymentTarget:
     iOS: "17.0"
   createIntermediateGroups: true
@@ -17,15 +17,21 @@ settings:
     TARGETED_DEVICE_FAMILY: "1"
     ENABLE_PREVIEWS: YES
 
+packages:
+  BrowserStream:
+    path: BrowserStream
+
 targets:
   AnyCam:
     type: application
     platform: iOS
     sources:
       - path: AnyCam
+    dependencies:
+      - package: BrowserStream
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: io.github.kalyancodedifficult.anycam
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.zaidahmed7364.anycam
         PRODUCT_NAME: AnyCam
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor

@@ -1,4 +1,5 @@
 import AVFoundation
+import BrowserStream
 import SwiftUI
 import UIKit
 
@@ -25,6 +26,18 @@ final class AppModel: ObservableObject {
     @Published private(set) var lastEvent: String?
     @Published private(set) var activeCameraID: String?
 
+    /// A PC on the network that may not use the camera until the user agrees.
+    struct PendingHost: Equatable {
+        var name: String?
+        let address: String
+    }
+
+    @Published private(set) var pendingHost: PendingHost?
+    @Published private(set) var isBrowserOn = false
+    @Published private(set) var browserState = BrowserServer.State.stopped
+    @Published private(set) var browserViewers = 0
+    @Published private(set) var browserCode: String
+
     @Published var isDimmed = false {
         didSet { applyDim() }
     }
@@ -49,7 +62,15 @@ final class AppModel: ObservableObject {
     let camera = CameraController()
     private let pipeline = StreamPipeline()
     private let server: StreamServer
+    /// Only ever a PC that is allowed to use the camera.
     private var connection: HostConnection?
+    private var pendingConnection: HostConnection?
+    private var heldMessages: [JSON] = []
+    // By address, until the app is closed.
+    private var allowedAddresses: Set<String> = []
+    private var refusedAddresses: Set<String> = []
+    /// The PC asked for video. The camera can also run just for a browser.
+    private var isStreamingToPC = false
     private var streamSettings = StoredSettings.stream
     private var started = false
     private var stopWork: DispatchWorkItem?
@@ -59,6 +80,9 @@ final class AppModel: ObservableObject {
     private var thermalThrottled = false
 
     init() {
+        let code = StoredSettings.browserCode ?? Router.makeAccessCode()
+        StoredSettings.browserCode = code
+        browserCode = code
         server = StreamServer(serviceName: Self.serviceName, txt: [
             "v": "\(ProtocolConstants.version)",
             "id": DeviceInfo.installationId,
@@ -117,6 +141,13 @@ final class AppModel: ObservableObject {
             Task { @MainActor in self?.updateStreamInfo(codec: codec, width: width, height: height) }
         }
 
+        pipeline.browser.onStateChange = { [weak self] state in
+            Task { @MainActor in self?.browserState = state }
+        }
+        pipeline.browser.onViewerCountChange = { [weak self] count in
+            Task { @MainActor in self?.browserViewers = count }
+        }
+
         server.onConnect = { [weak self] host in
             // Runs on the network queue before any packet is read, so no message is missed.
             host.onControl = { [weak self, weak host] message in
@@ -152,9 +183,14 @@ final class AppModel: ObservableObject {
             refreshAddresses()
             updateDeviceStatus()
             if isStreaming {
-                camera.start(with: streamSettings) // iOS stops the camera in the background
+                camera.start(with: captureSettings) // iOS stops the camera in the background
+            }
+            if isBrowserOn, browserState != .running {
+                startBrowserServer()
             }
         case .background:
+            pipeline.browser.stop() // iOS would cut it off anyway; this way viewers notice
+            browserState = .stopped // the app may be frozen before the server reports it
             UIApplication.shared.isIdleTimerDisabled = false
         default:
             break
@@ -174,16 +210,9 @@ final class AppModel: ObservableObject {
 
     // MARK: Connection
 
+    /// Anyone on the same network can reach this port, so a new address has to be
+    /// allowed on the phone first. A cable already needed "Trust This Computer".
     private func hostConnected(_ host: HostConnection) {
-        stopWork?.cancel()
-        stopWork = nil
-        connection = host
-        status = .connected
-        transport = host.isUSB ? "USB" : "Wi-Fi"
-        hostName = nil
-        tallyLive = false
-        tallyRecording = false
-
         host.sendControl([
             "t": "hello",
             "proto": ProtocolConstants.version,
@@ -196,18 +225,84 @@ final class AppModel: ObservableObject {
             "name": DeviceInfo.displayName,
             "id": DeviceInfo.installationId,
         ])
+        let address = host.remoteDescription
+        if host.isUSB || allowedAddresses.contains(address) {
+            admit(host)
+        } else if refusedAddresses.contains(address) {
+            host.close()
+        } else {
+            isDimmed = false // or the question would not be seen
+            pendingConnection = host
+            heldMessages = []
+            pendingHost = PendingHost(name: nil, address: address)
+        }
+    }
+
+    func answerPendingHost(allow: Bool) {
+        guard let host = pendingConnection else { return }
+        let messages = heldMessages
+        clearPendingHost()
+        if allow {
+            allowedAddresses.insert(host.remoteDescription)
+            admit(host)
+            messages.forEach { handle($0, from: host) }
+        } else {
+            refusedAddresses.insert(host.remoteDescription)
+            host.close()
+        }
+    }
+
+    private func clearPendingHost() {
+        pendingConnection = nil
+        heldMessages = []
+        pendingHost = nil
+    }
+
+    /// Answers pings and keeps everything else until the user decides.
+    private func hold(_ message: JSON, from host: HostConnection) {
+        if message.messageType == "ping" {
+            sendPong(message, to: host)
+            return
+        }
+        if message.messageType == "hello" {
+            pendingHost?.name = message.string("name").map { String($0.prefix(40)) }
+        }
+        if heldMessages.count < 50 {
+            heldMessages.append(message)
+        }
+    }
+
+    private func sendPong(_ ping: JSON, to host: HostConnection) {
+        var pong = ping
+        pong["t"] = "pong"
+        host.sendControl(pong)
+    }
+
+    private func admit(_ host: HostConnection) {
+        stopWork?.cancel()
+        stopWork = nil
+        connection = host
+        status = .connected
+        transport = host.isUSB ? "USB" : "Wi-Fi"
+        hostName = nil
+        tallyLive = false
+        tallyRecording = false
+
         camera.sessionQueue.async { [camera] in
             let caps = camera.capabilities()
             host.sendControl(caps)
         }
         sendState()
 
-        if isStreaming {
+        if isStreamingToPC {
             pipeline.attach(host, settings: streamSettings)
         }
     }
 
     private func hostDisconnected(_ host: HostConnection) {
+        if pendingConnection === host {
+            clearPendingHost()
+        }
         guard connection === host else { return }
         connection = nil
         status = .waiting
@@ -217,11 +312,11 @@ final class AppModel: ObservableObject {
         pipeline.attach(nil, settings: streamSettings)
 
         // Keep the camera warm briefly so a quick reconnect (Wi-Fi blip, cable wiggle) is instant.
-        guard isStreaming, stopWhenDisconnected else { return }
+        guard isStreamingToPC, stopWhenDisconnected else { return }
         let work = DispatchWorkItem { [weak self] in
             Task { @MainActor in
                 guard let self, self.connection == nil else { return }
-                self.stopStreaming()
+                self.stopStreamingToPC()
             }
         }
         stopWork = work
@@ -229,6 +324,10 @@ final class AppModel: ObservableObject {
     }
 
     private func handle(_ message: JSON, from host: HostConnection) {
+        if host === pendingConnection {
+            hold(message, from: host)
+            return
+        }
         guard host === connection else { return }
         switch message.messageType {
         case "hello":
@@ -241,15 +340,15 @@ final class AppModel: ObservableObject {
             streamSettings.merge(message)
             if isStreaming {
                 if streamSettings.needsCaptureReconfiguration(from: previous) {
-                    camera.reconfigure(streamSettings)
+                    camera.reconfigure(captureSettings)
                 }
                 pipeline.update(settings: streamSettings)
             }
             scheduleState()
         case "start":
-            startStreaming()
+            startStreamingToPC()
         case "stop":
-            stopStreaming()
+            stopStreamingToPC()
         case "set":
             camera.apply(message)
         case "focus":
@@ -263,9 +362,7 @@ final class AppModel: ObservableObject {
         case "photo":
             capturePhoto(id: message.int("id") ?? 0, format: message.string("format") ?? "jpeg", for: host)
         case "ping":
-            var pong = message
-            pong["t"] = "pong"
-            host.sendControl(pong)
+            sendPong(message, to: host)
         case "ui":
             if let dim = message.bool("dim") {
                 isDimmed = dim
@@ -277,7 +374,14 @@ final class AppModel: ObservableObject {
 
     // MARK: Streaming
 
-    private func startStreaming() {
+    /// The microphone stays off while only a browser is watching: it gets no sound.
+    private var captureSettings: StreamSettings {
+        var settings = streamSettings
+        settings.audio = settings.audio && isStreamingToPC
+        return settings
+    }
+
+    private func startStreamingToPC() {
         guard permissionProblem == nil else {
             sendEvent(level: "error", code: "unsupported", message: "Camera access is turned off on the iPhone.")
             return
@@ -287,18 +391,79 @@ final class AppModel: ObservableObject {
         if thermalThrottled {
             streamSettings.bitrate = max(1_000_000, streamSettings.bitrate / 2)
         }
+        isStreamingToPC = true
         pipeline.attach(connection, settings: streamSettings)
-        camera.start(with: streamSettings)
+        startCamera()
+    }
+
+    private func stopStreamingToPC() {
+        isStreamingToPC = false
+        streamInfo = ""
+        pipeline.attach(nil, settings: streamSettings)
+        if isBrowserOn {
+            startCamera() // keeps running, without the microphone
+        } else {
+            stopCamera()
+        }
+    }
+
+    private func startCamera() {
+        camera.start(with: captureSettings)
         isStreaming = true
         UIApplication.shared.isIdleTimerDisabled = true
         scheduleState()
     }
 
-    private func stopStreaming() {
+    private func stopCamera() {
         camera.stop()
         isStreaming = false
-        streamInfo = ""
         scheduleState()
+    }
+
+    /// Switches between the front camera and the main back camera.
+    func switchCamera() {
+        let devices = CameraController.availableDevices()
+        let isFront = devices.first { $0.uniqueID == activeCameraID }?.position == .front
+        let next = devices.first {
+            CameraController.lensKind($0) == (isFront ? "wide" : "front")
+        }
+        guard let next else { return }
+        streamSettings.cameraId = next.uniqueID
+        if isStreaming {
+            camera.reconfigure(captureSettings)
+        }
+        scheduleState()
+    }
+
+    // MARK: Browser viewing
+
+    func setBrowser(on: Bool) {
+        guard on != isBrowserOn, !on || permissionProblem == nil else { return }
+        isBrowserOn = on
+        if on {
+            startBrowserServer()
+            if !isStreaming {
+                startCamera()
+            }
+        } else {
+            pipeline.browser.stop()
+            if !isStreamingToPC {
+                stopCamera()
+            }
+        }
+    }
+
+    /// Also disconnects everyone who used the old code.
+    func makeNewBrowserCode() {
+        browserCode = Router.makeAccessCode()
+        StoredSettings.browserCode = browserCode
+        if isBrowserOn {
+            startBrowserServer()
+        }
+    }
+
+    private func startBrowserServer() {
+        pipeline.browser.start(accessCode: browserCode, device: DeviceInfo.displayName)
     }
 
     private func updateStreamInfo(codec: String, width: Int, height: Int) {
@@ -338,9 +503,10 @@ final class AppModel: ObservableObject {
     }
 
     private func sendState() {
-        guard let connection else { return }
+        guard connection != nil || isStreaming else { return }
+        let connection = self.connection
         let settings = streamSettings
-        let streaming = isStreaming
+        let streaming = isStreamingToPC
         let battery = UIDevice.current.batteryLevel
         let charging = UIDevice.current.batteryState == .charging || UIDevice.current.batteryState == .full
         let thermal = Self.thermalName(ProcessInfo.processInfo.thermalState)
@@ -355,12 +521,13 @@ final class AppModel: ObservableObject {
             }
             state["charging"] = charging
             state["thermal"] = thermal
-            connection.sendControl(state)
+            connection?.sendControl(state)
             let cameraID = state["camera"] as? String
             Task { @MainActor [weak self] in
-                if self?.activeCameraID != cameraID {
-                    self?.activeCameraID = cameraID
-                }
+                guard let self, self.activeCameraID != cameraID else { return }
+                self.activeCameraID = cameraID
+                let device = cameraID.flatMap { AVCaptureDevice(uniqueID: $0) }
+                self.pipeline.browser.setCamera(device?.position == .front ? "front" : "back")
             }
         }
     }
@@ -393,7 +560,7 @@ final class AppModel: ObservableObject {
             }
             if state == .critical, streamSettings.fps > 30, isStreaming {
                 streamSettings.fps = 30
-                camera.reconfigure(streamSettings)
+                camera.reconfigure(captureSettings)
                 pipeline.update(settings: streamSettings)
                 sendEvent(level: "warning", code: "thermal", message: "The iPhone is very hot: dropping to 30 fps.")
             }

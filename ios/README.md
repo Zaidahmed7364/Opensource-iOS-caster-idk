@@ -14,7 +14,8 @@ H.264/HEVC encoder and streams it to AnyCam on a Windows PC over Wi-Fi or USB, f
 | `App/` | `AnyCamApp` entry point, `AppModel` (reacts to the PC's commands, UI state), `StreamPipeline` (frames → encoder → network) |
 | `Camera/` | `CameraController`: session, lens/format selection, orientation, controls (incl. the shutter-priority loop), capabilities/state reporting, photos |
 | `Encoder/` | `VideoEncoder` (VideoToolbox, Annex-B output), `AudioConverter` (→ 48 kHz mono s16le) |
-| `Network/` | `StreamServer` (NWListener + Bonjour `_anycam._tcp`), `HostConnection` (framing, flow control), local IP list |
+| `../BrowserStream/` | Swift package with the parts of browser viewing that need no Apple SDK, tested with `swift test` on macOS or Linux |
+| `Network/` | `BrowserServer` (pictures for web browsers, see [docs/BROWSER.md](../docs/BROWSER.md)), `StreamServer` (NWListener + Bonjour `_anycam._tcp`), `HostConnection` (framing, flow control), local IP list |
 | `Protocol/` | Packet header and JSON helpers |
 | `UI/` | SwiftUI screens: status, preview, connection help, settings, dim mode, tally border |
 
@@ -22,7 +23,7 @@ H.264/HEVC encoder and streams it to AnyCam on a Windows PC over Wi-Fi or USB, f
 
 ### Without a Mac (GitHub Actions)
 
-Every push that touches `ios/` runs [`.github/workflows/ios.yml`](../.github/workflows/ios.yml) on a macOS runner:
+Every push runs [`.github/workflows/ios.yml`](../.github/workflows/ios.yml) on a macOS runner:
 it generates the Xcode project with [XcodeGen](https://github.com/yonaskolb/XcodeGen), builds for devices **without code signing**
 and uploads `AnyCam-unsigned.ipa` as an artifact. Sideload it with Sideloadly or AltStore and your Apple ID
 (see [docs/SETUP.md](../docs/SETUP.md#2-iphone-app-sideloading-no-mac)).

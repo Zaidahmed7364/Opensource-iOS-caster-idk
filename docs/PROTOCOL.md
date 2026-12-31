@@ -68,6 +68,9 @@ host                                camera
  |<------------ state (on change, ≥ every 2 s while streaming)
 ```
 
+* The camera may wait for its user before accepting a new host. Until then it sends only `hello` and `pong`, and keeps
+  the host's messages to act on later. If the user refuses, it closes the connection. The iPhone app does this for each
+  new network address, and not over USB. Hosts must therefore not treat missing `caps` or video as an error.
 * If the major protocol version differs, the side that notices sends an `event` with `level: "error"` and closes.
 * Either side treats 5 s of silence (no packet at all) as a dead connection.
 * When the host disconnects, the camera stops capturing after a short grace period (≈ 3 s) to save battery.
