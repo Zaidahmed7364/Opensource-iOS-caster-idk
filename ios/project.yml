@@ -33,15 +33,14 @@ targets:
       - path: ScreenShare/ScreenStreamer.swift
       - path: ScreenShare/PictureTurner.swift
     dependencies:
-      # New in iOS 27; the app also runs on older ones.
-      - sdk: ScreenCaptureKit.framework
-        weak: true
       - package: BrowserStream
       - target: AnyCamScreen
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.zaidahmed7364.anycam
         PRODUCT_NAME: AnyCam
+        # New in iOS 27, and the app also runs on older ones. The Simulator doesn't have it.
+        "OTHER_LDFLAGS[sdk=iphoneos*]": $(inherited) -weak_framework ScreenCaptureKit
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         GENERATE_INFOPLIST_FILE: NO

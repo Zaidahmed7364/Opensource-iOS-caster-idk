@@ -4,14 +4,19 @@ import SwiftUI
 /// Starts sharing the whole screen.
 struct ScreenShareCard: View {
     var body: some View {
+        #if canImport(ScreenCaptureKit)
         if #available(iOS 27.0, *), ScreenCapture.isAvailable {
             FullResolutionCard()
         } else {
             BroadcastCard()
         }
+        #else
+        BroadcastCard()
+        #endif
     }
 }
 
+#if canImport(ScreenCaptureKit)
 @available(iOS 27.0, *)
 private struct FullResolutionCard: View {
     @StateObject private var capture = ScreenCapture()
@@ -37,6 +42,8 @@ private struct FullResolutionCard: View {
         }
     }
 }
+
+#endif
 
 /// Uses the broadcast extension. iOS only lets its own button start that.
 private struct BroadcastCard: View {

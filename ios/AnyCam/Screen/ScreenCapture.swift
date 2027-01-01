@@ -1,3 +1,4 @@
+#if canImport(ScreenCaptureKit) // not in the Simulator
 import AVFoundation
 import ScreenCaptureKit
 import UIKit
@@ -173,3 +174,4 @@ extension ScreenCapture: SCStreamDelegate {
         }
     }
 }
+#endif
