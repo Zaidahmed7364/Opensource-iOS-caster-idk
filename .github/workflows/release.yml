@@ -4,7 +4,7 @@ name: Release
 
 on:
   push:
-    branches: [main, claude/project-thread-od2awi, claude/project-thread-bq2j2a]
+    branches: [main, claude/project-thread-od2awi]
     paths-ignore: ['**.md', 'docs/**']
 
 permissions:
