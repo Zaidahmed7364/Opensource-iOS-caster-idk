@@ -9,6 +9,9 @@
 #>
 $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+Add-Type -Namespace Native -Name User32 -MemberDefinition @"
+[DllImport("user32.dll")] public static extern bool PostMessage(IntPtr window, uint message, IntPtr w, IntPtr l);
+"@
 
 $port = 18099
 $temp = Join-Path ([IO.Path]::GetTempPath()) "anycam-updater-test"
@@ -60,6 +63,11 @@ function Find-Element([Diagnostics.Process]$Process, [string]$Name) {
     }
 }
 
+# UI Automation can't press these buttons from PowerShell, so send the click itself (BM_CLICK).
+function Push-Button($Element) {
+    [Native.User32]::PostMessage([IntPtr]$Element.Current.NativeWindowHandle, 0xF5, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
+}
+
 function Assert-Installed([int]$Build) {
     foreach ($file in "AnyCam.exe", "AnyCam Updater.exe", "build.json") {
         if ((Get-FileHash "$app\$file").Hash -ne (Get-FileHash "$temp\package-$Build\$file").Hash) { throw "$file is not the one of build $Build" }
@@ -90,7 +98,7 @@ try {
     $ok = Wait-For "the question" { Find-Element $updater "OK" }
     if ($open.HasExited) { throw "AnyCam was closed without asking." }
     Assert-Installed 2
-    $ok.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Push-Button $ok
     Wait-For "the updater to finish" { $updater.HasExited } | Out-Null
     if (-not $open.HasExited) { throw "The old AnyCam is still open." }
     Assert-Installed 3
@@ -106,7 +114,7 @@ try {
     Stop-Process $updater -Force; $updater.WaitForExit()
     $updater = Start-Process "$app\AnyCam Updater.exe" -PassThru
     Wait-For "the message" { Find-Element $updater "No working update yet" } | Out-Null
-    (Find-Element $updater "Open AnyCam").GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Push-Button (Find-Element $updater "Open AnyCam")
     Wait-For "the updater to finish" { $updater.HasExited } | Out-Null
     Wait-For "AnyCam" { Get-App } | Out-Null
 
