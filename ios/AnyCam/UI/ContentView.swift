@@ -10,6 +10,7 @@ struct ContentView: View {
 
             VStack(spacing: 16) {
                 header
+                UpdateNotice()
                 content
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 BrowserCard()

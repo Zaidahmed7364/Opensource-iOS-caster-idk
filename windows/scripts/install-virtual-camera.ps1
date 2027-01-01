@@ -57,5 +57,9 @@ $dll = Join-Path $target "AnyCamVCam.dll"
 $regsvr = Start-Process -FilePath "$env:SystemRoot\System32\regsvr32.exe" -ArgumentList "/s", "`"$dll`"" -PassThru -Wait
 if ($regsvr.ExitCode -ne 0) { throw "regsvr32 failed with exit code $($regsvr.ExitCode)" }
 
+# Tells AnyCam Updater which driver this is.
+$version = Join-Path $Source "driver-version.txt"
+if (Test-Path $version) { Copy-Item $version $target -Force }
+
 Write-Host "AnyCam virtual camera installed to $target"
 exit 0

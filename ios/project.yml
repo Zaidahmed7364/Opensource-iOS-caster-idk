@@ -12,6 +12,9 @@ settings:
     SWIFT_STRICT_CONCURRENCY: minimal
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
+    # Set by release.yml. 0 means not a release: the app then doesn't look for newer ones.
+    ANYCAM_BUILD: "0"
+    ANYCAM_REPOSITORY: Zaidahmed7364/Opensource-iOS-caster-idk
     DEVELOPMENT_TEAM: ""
     CODE_SIGN_STYLE: Automatic
     TARGETED_DEVICE_FAMILY: "1"
@@ -42,6 +45,8 @@ targets:
         CFBundleDisplayName: AnyCam
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        AnyCamBuild: $(ANYCAM_BUILD)
+        AnyCamRepository: $(ANYCAM_REPOSITORY)
         LSRequiresIPhoneOS: true
         UILaunchScreen: {}
         UIRequiresFullScreen: true
