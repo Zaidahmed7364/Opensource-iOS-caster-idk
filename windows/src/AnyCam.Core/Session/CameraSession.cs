@@ -53,6 +53,9 @@ public sealed class CameraSession : IAsyncDisposable
     private bool _virtualCameraLive;
     private int _pingId;
     private int _photoId;
+    private int _photosExpected;
+    private volatile bool _admitted; // the phone sent its camera list, which it does only for a PC that may use it
+    private volatile string? _turnedAway; // "busy" or "refused", from the phone
     private long _lastBytes;
     private long _lastBytesTicks;
 
@@ -67,6 +70,12 @@ public sealed class CameraSession : IAsyncDisposable
             RaiseChanged();
         };
     }
+
+    /// <summary>Connected, but the person holding the phone hasn't allowed this PC yet.</summary>
+    public bool IsWaitingForPhone => Status == SessionStatus.Connected && !_admitted;
+
+    /// <summary>The phone said no to this PC. Only the user should try again.</summary>
+    public bool WasRefused => _turnedAway == "refused";
 
     public SessionStatus Status { get; private set; }
     public string? StatusMessage { get; private set; }
@@ -146,6 +155,7 @@ public sealed class CameraSession : IAsyncDisposable
             _runCts = cts;
             Endpoint = endpoint;
             _phoneId = PhoneIdOf(endpoint);
+            _turnedAway = null;
             _runTask = Task.Run(async () =>
             {
                 if (previousTask is not null)
@@ -213,6 +223,9 @@ public sealed class CameraSession : IAsyncDisposable
 
             SetStatus(attempt == 0 ? SessionStatus.Connecting : SessionStatus.Reconnecting, StatusMessage);
             CameraConnection? connection = null;
+            _admitted = false;
+            _turnedAway = null;
+            Volatile.Write(ref _photosExpected, 0);
             try
             {
                 var stream = await endpoint.OpenAsync(token).ConfigureAwait(false);
@@ -230,7 +243,6 @@ public sealed class CameraSession : IAsyncDisposable
                 await connection.SendControlAsync(HostMessages.Start(), token).ConfigureAwait(false);
                 SendTally();
 
-                attempt = 0;
                 _lastBytes = 0;
                 _lastBytesTicks = Environment.TickCount64;
                 SetStatus(SessionStatus.Connected, null);
@@ -241,6 +253,8 @@ public sealed class CameraSession : IAsyncDisposable
                     if (finished == closed.Task)
                     {
                         var error = closed.Task.Result;
+                        if (_turnedAway is not null)
+                            break; // the phone said why
                         StatusMessage = error is null ? "Disconnected" : $"Connection lost: {error.Message}";
                         break;
                     }
@@ -275,11 +289,18 @@ public sealed class CameraSession : IAsyncDisposable
 
             if (token.IsCancellationRequested)
                 break;
-            attempt++;
+            if (WasRefused)
+            {
+                SetStatus(SessionStatus.Idle, StatusMessage);
+                return;
+            }
+            // Only a phone that let us in gets quick retries. Others would be asked every two seconds, forever.
+            attempt = _admitted ? 1 : attempt + 1;
             SetStatus(SessionStatus.Reconnecting, StatusMessage);
             try
             {
-                await Task.Delay(TimeSpan.FromSeconds(Math.Min(1 + attempt, 5)), token).ConfigureAwait(false);
+                var seconds = _turnedAway == "busy" ? 10 : Math.Min(1 + attempt, 5);
+                await Task.Delay(TimeSpan.FromSeconds(seconds), token).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
@@ -368,17 +389,20 @@ public sealed class CameraSession : IAsyncDisposable
                         Notify($"The phone app speaks protocol v{hello.Proto}, this PC app v{ProtocolConstants.Version}. Update both to the same release.");
                     break;
                 case "caps":
-                    Caps = message.As<CameraCaps>();
+                    Caps = message.As<CameraCaps>()?.Clean();
+                    _admitted = true;
                     break;
                 case "state":
                     lock (_lock)
                     {
+                        var merged = (JsonObject)_stateJson.DeepClone();
                         foreach (var (key, value) in message)
                         {
                             if (key != "t")
-                                _stateJson[key] = value?.DeepClone();
+                                merged[key] = value?.DeepClone();
                         }
-                        State = _stateJson.As<CameraState>() ?? new CameraState();
+                        State = merged.As<CameraState>() ?? new CameraState();
+                        _stateJson = merged; // not before it could be read, or one bad value would block all later ones
                     }
                     break;
                 case "video":
@@ -405,7 +429,14 @@ public sealed class CameraSession : IAsyncDisposable
                     break;
                 case "event":
                     if (message.As<CameraEvent>() is { Message: { Length: > 0 } text } cameraEvent && cameraEvent.Level != "info")
+                    {
+                        if (cameraEvent.Code is "busy" or "refused" && !_admitted)
+                        {
+                            StatusMessage = text;
+                            _turnedAway = cameraEvent.Code;
+                        }
                         Notify(text);
+                    }
                     break;
             }
         }
@@ -442,7 +473,10 @@ public sealed class CameraSession : IAsyncDisposable
             case PacketType.Photo:
                 try
                 {
-                    SavePhoto(packet.Span);
+                    if (Interlocked.Decrement(ref _photosExpected) >= 0)
+                        SavePhoto(packet.Span);
+                    else
+                        Interlocked.Increment(ref _photosExpected); // nobody asked for it
                 }
                 catch (Exception ex)
                 {
@@ -467,9 +501,19 @@ public sealed class CameraSession : IAsyncDisposable
         var image = payload[(4 + jsonLength)..];
         Directory.CreateDirectory(PhotoFolder);
         var extension = info.Format == "heic" ? "heic" : "jpg";
-        var path = Path.Combine(PhotoFolder, $"AnyCam_{DateTime.Now:yyyyMMdd_HHmmss}.{extension}");
+        var path = UnusedPath(PhotoFolder, extension);
         File.WriteAllBytes(path, image.ToArray());
         Notify($"Photo saved: {path}");
+    }
+
+    /// <summary>A name with the time, and a number when there already is a file from the same second.</summary>
+    private static string UnusedPath(string folder, string extension)
+    {
+        var name = Path.Combine(folder, $"AnyCam_{DateTime.Now:yyyyMMdd_HHmmss}");
+        var path = $"{name}.{extension}";
+        for (var number = 2; File.Exists(path); number++)
+            path = $"{name}_{number}.{extension}";
+        return path;
     }
 
     // ---------------------------------------------------------------------------------------
@@ -518,6 +562,7 @@ public sealed class CameraSession : IAsyncDisposable
     {
         if (_connection is null)
             return;
+        Interlocked.Increment(ref _photosExpected);
         _connection.Send(HostMessages.Photo(Interlocked.Increment(ref _photoId)));
     }
 
@@ -545,7 +590,7 @@ public sealed class CameraSession : IAsyncDisposable
         {
             if (_recorder is not null)
                 return _recorder.Path;
-            path = Path.Combine(folder, $"AnyCam_{DateTime.Now:yyyyMMdd_HHmmss}.mp4");
+            path = UnusedPath(folder, "mp4");
             _recorder = new Mp4Recorder(path, video, AudioFormat);
         }
         RequestKeyframe(); // the file starts at the next keyframe

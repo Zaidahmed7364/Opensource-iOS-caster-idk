@@ -54,6 +54,7 @@ enum ViewerPage {
         try {
           const reply = await fetch("/status" + query, { signal: AbortSignal.timeout(4000) });
           if (reply.status === 403) return ask("That code did not work.");
+          if (reply.status === 429) return ask("Too many wrong codes. Wait a minute, or tap New code on the phone.");
           if (!reply.ok) throw new Error(reply.status);
           const s = await reply.json();
           if (!live) start();

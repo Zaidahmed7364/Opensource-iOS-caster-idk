@@ -188,7 +188,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
 
     private void TryAutoConnect()
     {
-        if (!_settings.AutoConnect || _autoConnectSuppressed || _session.Status != SessionStatus.Idle)
+        if (!_settings.AutoConnect || _autoConnectSuppressed || _session.WasRefused || _session.Status != SessionStatus.Idle)
             return;
         // Only phones that are actually discovered right now (USB or Bonjour), never a remembered manual IP
         // that may be stale: those reconnect forever and would block connecting to the real phone.
@@ -416,7 +416,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
                     TransportKind.WiFi => "Wi-Fi",
                     _ => "Local",
                 };
-                StatusText = $"{name} · {transport}";
+                StatusText = _session.IsWaitingForPhone ? $"Tap Allow on {name}" : $"{name} · {transport}";
                 break;
         }
 

@@ -65,10 +65,6 @@ final class AppModel: ObservableObject {
     /// Only ever a PC that is allowed to use the camera.
     private var connection: HostConnection?
     private var pendingConnection: HostConnection?
-    private var heldMessages: [JSON] = []
-    // By address, until the app is closed.
-    private var allowedAddresses: Set<String> = []
-    private var refusedAddresses: Set<String> = []
     /// The PC asked for video. The camera can also run just for a browser.
     private var isStreamingToPC = false
     private var streamSettings = StoredSettings.stream
@@ -156,6 +152,15 @@ final class AppModel: ObservableObject {
             }
             Task { @MainActor in self?.hostConnected(host) }
         }
+        server.onAsk = { [weak self] host in
+            host.onName = { [weak self, weak host] name in
+                Task { @MainActor in
+                    guard let self, let host, self.pendingConnection === host else { return }
+                    self.pendingHost?.name = name
+                }
+            }
+            Task { @MainActor in self?.hostAsked(host) }
+        }
         server.onDisconnect = { [weak self] host in
             Task { @MainActor in self?.hostDisconnected(host) }
         }
@@ -210,9 +215,7 @@ final class AppModel: ObservableObject {
 
     // MARK: Connection
 
-    /// Anyone on the same network can reach this port, so a new address has to be
-    /// allowed on the phone first. A cable already needed "Trust This Computer".
-    private func hostConnected(_ host: HostConnection) {
+    private func greet(_ host: HostConnection) {
         host.sendControl([
             "t": "hello",
             "proto": ProtocolConstants.version,
@@ -225,51 +228,37 @@ final class AppModel: ObservableObject {
             "name": DeviceInfo.displayName,
             "id": DeviceInfo.installationId,
         ])
-        let address = host.remoteDescription
-        if host.isUSB || allowedAddresses.contains(address) {
-            admit(host)
-        } else if refusedAddresses.contains(address) {
-            host.close()
+    }
+
+    /// `StreamServer` lets only an allowed PC get this far.
+    private func hostConnected(_ host: HostConnection) {
+        if host === pendingConnection {
+            clearPendingHost() // greeted when it asked
         } else {
-            isDimmed = false // or the question would not be seen
-            pendingConnection = host
-            heldMessages = []
-            pendingHost = PendingHost(name: nil, address: address)
+            greet(host)
         }
+        admit(host)
+    }
+
+    private func hostAsked(_ host: HostConnection) {
+        greet(host)
+        isDimmed = false // or the question would not be seen
+        pendingConnection = host
+        pendingHost = PendingHost(name: nil, address: host.remoteDescription)
     }
 
     func answerPendingHost(allow: Bool) {
         guard let host = pendingConnection else { return }
-        let messages = heldMessages
-        clearPendingHost()
-        if allow {
-            allowedAddresses.insert(host.remoteDescription)
-            admit(host)
-            messages.forEach { handle($0, from: host) }
-        } else {
-            refusedAddresses.insert(host.remoteDescription)
-            host.close()
+        pendingHost = nil
+        if !allow {
+            pendingConnection = nil
         }
+        server.answer(host, allow: allow)
     }
 
     private func clearPendingHost() {
         pendingConnection = nil
-        heldMessages = []
         pendingHost = nil
-    }
-
-    /// Answers pings and keeps everything else until the user decides.
-    private func hold(_ message: JSON, from host: HostConnection) {
-        if message.messageType == "ping" {
-            sendPong(message, to: host)
-            return
-        }
-        if message.messageType == "hello" {
-            pendingHost?.name = message.string("name").map { String($0.prefix(40)) }
-        }
-        if heldMessages.count < 50 {
-            heldMessages.append(message)
-        }
     }
 
     private func sendPong(_ ping: JSON, to host: HostConnection) {
@@ -324,10 +313,6 @@ final class AppModel: ObservableObject {
     }
 
     private func handle(_ message: JSON, from host: HostConnection) {
-        if host === pendingConnection {
-            hold(message, from: host)
-            return
-        }
         guard host === connection else { return }
         switch message.messageType {
         case "hello":
@@ -388,11 +373,11 @@ final class AppModel: ObservableObject {
         }
         stopWork?.cancel()
         stopWork = nil
-        if thermalThrottled {
-            streamSettings.bitrate = max(1_000_000, streamSettings.bitrate / 2)
-        }
         isStreamingToPC = true
         pipeline.attach(connection, settings: streamSettings)
+        if thermalThrottled {
+            pipeline.setBitrate(max(1_000_000, streamSettings.bitrate / 2))
+        }
         startCamera()
     }
 

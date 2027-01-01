@@ -31,6 +31,14 @@ jobs:
       - name: Test the browser viewer code
         run: swift test --package-path ios/BrowserStream
 
+      # Extra addresses play other computers on the same Wi-Fi.
+      - name: Test who may connect to the phone
+        run: |
+          set -o pipefail
+          for n in 1 2 3 4; do sudo ifconfig lo0 alias 10.77.0.$n; done
+          swift test --package-path ios/ConnectionTests 2>&1 | tee tests.log
+          ! grep -q "skipped" tests.log
+
       - name: Install XcodeGen
         run: brew install xcodegen
 
@@ -66,3 +74,29 @@ jobs:
         with:
           name: AnyCam-iOS-unsigned
           path: AnyCam-unsigned.ipa
+
+  simulator:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Build for the Simulator
+        working-directory: ios
+        run: |
+          brew install xcodegen
+          xcodegen generate
+          xcodebuild -project AnyCam.xcodeproj -scheme AnyCam -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO \
+            build > build.log 2>&1 || { grep error: build.log; tail -30 build.log; exit 1; }
+
+      - name: Connect to the running app
+        run: |
+          for n in 1 2 3 4; do sudo ifconfig lo0 alias 10.77.0.$n; done
+          phone=$(xcrun simctl list devices available | grep -m1 -oE 'iPhone.*\([0-9A-F-]{36}\)' | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl bootstatus "$phone" -b
+          xcrun simctl install "$phone" ios/build/Build/Products/Debug-iphonesimulator/AnyCam.app
+          xcrun simctl launch "$phone" io.github.zaidahmed7364.anycam
+          python3 ios/ConnectionTests/app_in_simulator.py || {
+            # Shows what each thread of the app was doing.
+            sample "$(pgrep -f AnyCam.app/AnyCam | head -1)" 2 -mayDie 2>/dev/null | head -250; exit 1; }
