@@ -1,0 +1,62 @@
+# Publishes a build of both apps for every change on the main branch. AnyCam Updater, the notice in
+# the iPhone app and AltStore read it from there.
+name: Release
+
+on:
+  push:
+    branches: [main, claude/project-thread-od2awi]
+    paths-ignore: ['**.md', 'docs/**']
+
+permissions:
+  contents: read
+
+# One at a time, so that releases appear in the order of their numbers.
+concurrency: release
+
+jobs:
+  # Keep this workflow's file name: its run number is the build number, and must only go up.
+  windows:
+    uses: ./.github/workflows/windows.yml
+    with:
+      build: ${{ github.run_number }}
+
+  ios:
+    uses: ./.github/workflows/ios.yml
+    with:
+      build: ${{ github.run_number }}
+
+  publish:
+    needs: [windows, ios]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BUILD: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v7
+        with:
+          path: assets
+          merge-multiple: true
+
+      - name: Describe the release
+        run: |
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2>/dev/null) || latest=""
+          python3 .github/scripts/describe_release.py --build "$BUILD" --repository "$GITHUB_REPOSITORY" \
+            --commit "$GITHUB_SHA" --since "$latest" --assets assets --notes notes.md
+          cat notes.md assets/update.json assets/altstore.json
+          echo "LATEST=$latest" >> "$GITHUB_ENV"
+
+      - name: Publish
+        if: github.ref_name == github.event.repository.default_branch
+        run: |
+          # Running an old build again must not offer it as the newest.
+          newest=true
+          if [ -n "$LATEST" ] && [ "${LATEST#build-}" -gt "$BUILD" ]; then newest=false; fi
+          gh release create "build-$BUILD" assets/* --target "$GITHUB_SHA" --title "Build $BUILD" \
+            --notes-file notes.md --latest="$newest"

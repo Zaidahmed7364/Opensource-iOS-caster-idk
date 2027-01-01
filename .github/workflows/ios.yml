@@ -2,11 +2,22 @@ name: iOS
 
 on:
   push:
+    # release.yml builds these.
+    branches-ignore: [main, claude/project-thread-od2awi]
   pull_request:
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      build:
+        description: Number of the release. 0 for builds that are not released.
+        type: string
+        default: '0'
 
 permissions:
   contents: read
+
+env:
+  BUILD: ${{ inputs.build || '0' }}
 
 jobs:
   build:
@@ -40,9 +51,14 @@ jobs:
         working-directory: ios
         run: |
           set +e
+          version=()
+          if [ "$BUILD" != 0 ]; then
+            version=(MARKETING_VERSION="0.1.$BUILD" CURRENT_PROJECT_VERSION="$BUILD" ANYCAM_BUILD="$BUILD")
+          fi
           xcodebuild -project AnyCam.xcodeproj -scheme AnyCam -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            ANYCAM_REPOSITORY="$GITHUB_REPOSITORY" ${version[@]+"${version[@]}"} \
             build > build.log 2>&1
           status=$?
           grep -E "error:|\.swift:[0-9]+:[0-9]+: warning:|BUILD (SUCCEEDED|FAILED)" build.log | sort -u | head -200

@@ -24,6 +24,9 @@ and still uses that name inside the apps. A name of its own is not chosen yet.
 You need an iPhone with iOS 17 or later, and a Windows PC. You do not need a
 Mac: GitHub builds the iPhone app. Follow **[docs/SETUP.md](docs/SETUP.md)**.
 
+**AnyCam Updater** keeps the Windows app up to date. The iPhone app tells you when
+there is a new version.
+
 With a free Apple Account the iPhone app has to be renewed every 7 days, which
 Sideloadly can do for you. The webcam part needs Windows 11. On Windows 10 use
 the browser way.
@@ -36,6 +39,7 @@ the browser way.
   on the same Wi-Fi can turn the camera on while the app is open.
 - **One PC at a time.** While your PC uses the phone, others on the network cannot
   push it out or make the phone ask again.
+- **An updater for the Windows app**, and a notice on the phone about new versions.
 - **A button on the phone to switch between front and back cameras.**
 
 Video is not encrypted, over Wi-Fi or in the browser. Use a network you trust.
@@ -45,8 +49,10 @@ Video is not encrypted, over Wi-Fi or in the browser. Use a network you trust.
 Tested:
 
 - GitHub builds the iPhone app, the Windows app and the webcam driver.
-- The browser viewer: 11 automated tests, and in Chromium with test pictures.
-- The Windows app's 27 automated tests pass.
+- The browser viewer: 17 automated tests, and in Chromium with test pictures.
+- The Windows app's 37 automated tests pass.
+- Who may connect: several computers at once, and broken input, against the iPhone
+  app's network code on a Mac and the whole app in the iPhone Simulator.
 - Streaming over Wi-Fi from an iPhone 13 Pro Max on iOS 27, installed with
   Sideloadly.
 
@@ -63,8 +69,12 @@ Tested:
 | `ios/AnyCam` | iPhone app |
 | `ios/BrowserStream` | Browser viewing, the parts without Apple SDKs |
 | `windows` | PC app, webcam driver and a simulated phone |
+| `.github/workflows/release.yml` | Publishes both apps after every change on the main branch |
 | `docs/PROTOCOL.md` | How phone and PC talk. An Android app should follow it |
 | `docs/BROWSER.md` | How browser viewing works |
+
+Forks publish their own releases, and their updater looks only at the fork. A pull
+request is built and tested but never published.
 
 To work on the viewer page without a phone, serve a folder of JPEG files:
 
