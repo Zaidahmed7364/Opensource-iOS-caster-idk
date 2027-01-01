@@ -1,9 +1,8 @@
 name: Windows
 
 on:
-  push:
-    # release.yml builds these.
-    branches-ignore: [main, claude/project-thread-od2awi]
+  # Not on push: pull requests are built here, and the main branch by release.yml. Building a commit
+  # twice also sends two emails when it fails.
   pull_request:
   workflow_dispatch:
   workflow_call:
