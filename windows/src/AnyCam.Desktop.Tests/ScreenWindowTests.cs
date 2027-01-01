@@ -33,12 +33,17 @@ public class ScreenWindowTests(ITestOutputHelper output)
     private async Task<T> ShowAsync<T>(bool fullSize, Func<(int, int), List<(int, int, int)>, T> result)
     {
         using var discovery = new DeviceDiscovery(); // not started: finds nothing
-        var viewModel = new ScreenViewModel(discovery, new AppSettings { ScreenFullSize = fullSize });
+        var viewModel = new ScreenViewModel(discovery, new AppSettings());
         viewModel.Notification += output.WriteLine;
         viewModel.Start();
         var window = new ScreenWindow(viewModel);
         window.Show();
         await Task.Delay(3000);
+        if (fullSize)
+        {
+            viewModel.FullSize = true; // as ticked while the window is open
+            await Task.Delay(3000);
+        }
         try
         {
             var handle = new WindowInteropHelper(window).Handle;

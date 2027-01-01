@@ -34,7 +34,6 @@ public sealed class MediaEngine : IDisposable
     private const int MaxQueuedPackets = 12; // ~0.2–0.4 s; beyond that we skip to the next keyframe
 
     private readonly bool _useVirtualCamera;
-    private readonly bool _capturablePreview;
     private readonly Thread _thread;
     private readonly AutoResetEvent _wake = new(false);
     private readonly ConcurrentQueue<Action> _commands = new();
@@ -69,11 +68,9 @@ public sealed class MediaEngine : IDisposable
     private sealed record PreviewGeometry(int Width, int Height, Vector4 Map, Matrix3x2 ProgramToSource);
 
     /// <param name="virtualCamera">There is one virtual camera, so only one engine may feed it.</param>
-    /// <param name="capturablePreview">Other programs record the preview window. See <see cref="PreviewSurface"/>.</param>
-    public MediaEngine(bool virtualCamera = true, bool capturablePreview = false)
+    public MediaEngine(bool virtualCamera = true)
     {
         _useVirtualCamera = virtualCamera;
-        _capturablePreview = capturablePreview;
         _thread = new Thread(Run) { IsBackground = true, Name = "AnyCam media engine", Priority = ThreadPriority.AboveNormal };
         _thread.Start();
     }
@@ -146,10 +143,11 @@ public sealed class MediaEngine : IDisposable
         _framePending = true;
     });
 
-    public void AttachPreview(IntPtr hwnd, int width, int height) => Post(() =>
+    /// <param name="capturable">See <see cref="PreviewSurface"/>.</param>
+    public void AttachPreview(IntPtr hwnd, int width, int height, bool capturable = false) => Post(() =>
     {
         _preview?.Dispose();
-        _preview = _gpu is null ? null : new PreviewSurface(_gpu, hwnd, width, height, _capturablePreview);
+        _preview = _gpu is null ? null : new PreviewSurface(_gpu, hwnd, width, height, capturable);
         _framePending = true;
     });
 

@@ -71,7 +71,7 @@ public sealed partial class ScreenViewModel : ObservableObject
 
     public void Start()
     {
-        Engine = new MediaEngine(virtualCamera: false, capturablePreview: true);
+        Engine = new MediaEngine(virtualCamera: false);
         Engine.Error += message => Notification?.Invoke(message);
         var (pixels, width, height) = SlateRenderer.Render(1080, 2340, "Phone screen",
             "Plug in the iPhone, open AnyCam on it and tap the button next to “Share the screen over USB”.", cameraIcon: false);

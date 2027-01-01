@@ -2,6 +2,8 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
+using AnyCam.Core.Media;
+using AnyCam.Desktop.Controls;
 using AnyCam.Desktop.ViewModels;
 
 namespace AnyCam.Desktop;
@@ -13,6 +15,9 @@ public partial class ScreenWindow : Window
     private const int WmExitSizeMove = 0x0232;
 
     private readonly ScreenViewModel _viewModel;
+    private readonly MediaEngine _engine;
+    private PreviewHost? _preview;
+    private bool _isPreviewFullSize;
     private Size _picture = new(1080, 2340);
 
     public ScreenWindow(ScreenViewModel viewModel)
@@ -20,10 +25,8 @@ public partial class ScreenWindow : Window
         InitializeComponent();
         _viewModel = viewModel;
 
-        var engine = viewModel.Engine ?? throw new InvalidOperationException("Start the screen first.");
-        Preview.SurfaceCreated += engine.AttachPreview;
-        Preview.SurfaceResized += engine.ResizePreview;
-        Preview.SurfaceDestroyed += engine.DetachPreview;
+        _engine = viewModel.Engine ?? throw new InvalidOperationException("Start the screen first.");
+        ShowPreview();
 
         viewModel.PictureChanged += OnPictureChanged;
         Closed += (_, _) => viewModel.PictureChanged -= OnPictureChanged;
@@ -36,10 +39,31 @@ public partial class ScreenWindow : Window
         };
     }
 
+    /// <summary>
+    /// A window larger than the monitor has to be drawn another way than one that every capture method can see.
+    /// Changing that takes a new surface.
+    /// </summary>
+    private void ShowPreview()
+    {
+        if (_preview is not null)
+        {
+            Picture.Children.Clear();
+            _preview.Dispose();
+        }
+        var fullSize = _isPreviewFullSize = _viewModel.FullSize;
+        _preview = new PreviewHost { UseArrowCursor = true };
+        _preview.SurfaceCreated += (window, width, height) => _engine.AttachPreview(window, width, height, capturable: !fullSize);
+        _preview.SurfaceResized += _engine.ResizePreview;
+        _preview.SurfaceDestroyed += _engine.DetachPreview;
+        Picture.Children.Add(_preview);
+    }
+
     private void OnPictureChanged() => Dispatcher.BeginInvoke(() =>
     {
         if (_viewModel.PictureSize is { Width: > 0, Height: > 0 } size)
             _picture = new Size(size.Width, size.Height);
+        if (_isPreviewFullSize != _viewModel.FullSize)
+            ShowPreview();
         Fit();
     });
 

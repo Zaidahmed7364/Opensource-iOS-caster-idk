@@ -45,12 +45,9 @@ final class ScreenCapture: NSObject, ObservableObject {
         let size = Self.screenSize
         configuration.width = Int(size.width)
         configuration.height = Int(size.height)
-        configuration.pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
-        configuration.colorSpaceName = CGColorSpace.sRGB
         configuration.capturesAudio = true
         configuration.sampleRate = AudioConverter.sampleRate
         configuration.channelCount = 2
-        configuration.captureMicrophone = filter.isMicrophoneEnabled
 
         let streamer = ScreenStreamer(hello: [
             "t": "hello",

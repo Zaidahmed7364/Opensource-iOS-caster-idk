@@ -19,7 +19,8 @@ public sealed class PreviewSurface : IDisposable
 
     /// <param name="capturable">
     /// Draws the older way, which programs that copy the window with BitBlt can see. OBS does that unless told
-    /// otherwise, and gets a white or black picture from a flip-model swap chain.
+    /// otherwise, and gets a white or black picture from a flip-model swap chain. But nobody then sees the parts of
+    /// the window that are outside the monitor. A window can't go back to this once it was drawn the newer way.
     /// </param>
     public PreviewSurface(GpuDevice gpu, IntPtr hwnd, int width, int height, bool capturable = false)
     {
