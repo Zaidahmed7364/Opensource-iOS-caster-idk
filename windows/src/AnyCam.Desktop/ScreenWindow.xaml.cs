@@ -1,5 +1,7 @@
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
+using System.Windows.Media;
 using AnyCam.Desktop.ViewModels;
 
 namespace AnyCam.Desktop;
@@ -7,10 +9,11 @@ namespace AnyCam.Desktop;
 /// <summary>Shows the phone's screen and keeps the window in its shape, so there are no bars to crop in OBS.</summary>
 public partial class ScreenWindow : Window
 {
+    private const int WmGetMinMaxInfo = 0x0024;
     private const int WmExitSizeMove = 0x0232;
 
     private readonly ScreenViewModel _viewModel;
-    private double _aspect = 1080.0 / 2340;
+    private Size _picture = new(1080, 2340);
 
     public ScreenWindow(ScreenViewModel viewModel)
     {
@@ -35,23 +38,29 @@ public partial class ScreenWindow : Window
 
     private void OnPictureChanged() => Dispatcher.BeginInvoke(() =>
     {
-        if (_viewModel.PictureSize is not { } size || size.Width <= 0 || size.Height <= 0)
-            return;
-        var aspect = (double)size.Width / size.Height;
-        if (Math.Abs(aspect - _aspect) < 0.001)
-            return;
-        _aspect = aspect;
+        if (_viewModel.PictureSize is { Width: > 0, Height: > 0 } size)
+            _picture = new Size(size.Width, size.Height);
         Fit();
     });
 
     private IntPtr OnWindowMessage(IntPtr window, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
-        if (message == WmExitSizeMove && WindowState == WindowState.Normal)
+        if (message == WmGetMinMaxInfo && _viewModel.FullSize)
+        {
+            // Windows keeps windows about as small as the monitor unless told otherwise.
+            var info = Marshal.PtrToStructure<MinMaxInfo>(lParam);
+            info.MaxTrackWidth = info.MaxTrackHeight = 16384;
+            Marshal.StructureToPtr(info, lParam, false);
+        }
+        else if (message == WmExitSizeMove && WindowState == WindowState.Normal)
         {
             // The user dragged an edge, or just moved the window, which leaves the size as it was.
-            var largest = LargestPicture();
-            var scale = Math.Sqrt(Picture.ActualWidth / largest.Width * (Picture.ActualHeight / largest.Height));
-            _viewModel.Settings.ScreenWindowScale = Math.Clamp(scale, 0.2, 1);
+            if (!_viewModel.FullSize)
+            {
+                var largest = LargestPicture();
+                var scale = Math.Sqrt(Picture.ActualWidth / largest.Width * (Picture.ActualHeight / largest.Height));
+                _viewModel.Settings.ScreenWindowScale = Math.Clamp(scale, 0.2, 1);
+            }
             Fit();
         }
         return IntPtr.Zero;
@@ -63,8 +72,9 @@ public partial class ScreenWindow : Window
         var area = SystemParameters.WorkArea;
         var width = area.Width - (ActualWidth - Picture.ActualWidth);
         var height = area.Height - (ActualHeight - Picture.ActualHeight);
-        height = Math.Min(height, width / _aspect);
-        return new Size(height * _aspect, height);
+        var aspect = _picture.Width / _picture.Height;
+        height = Math.Min(height, width / aspect);
+        return new Size(height * aspect, height);
     }
 
     /// <summary>Gives the window the picture's shape, around the same middle.</summary>
@@ -72,14 +82,37 @@ public partial class ScreenWindow : Window
     {
         if (!IsLoaded || WindowState != WindowState.Normal)
             return;
-        var largest = LargestPicture();
-        var scale = Math.Clamp(_viewModel.Settings.ScreenWindowScale, 0.2, 1);
-        var width = Math.Max(MinWidth, largest.Width * scale + ActualWidth - Picture.ActualWidth);
-        var height = Math.Max(MinHeight, largest.Height * scale + ActualHeight - Picture.ActualHeight);
+        Size picture;
+        if (_viewModel.FullSize)
+        {
+            var dpi = VisualTreeHelper.GetDpi(this);
+            picture = new Size(_picture.Width / dpi.DpiScaleX, _picture.Height / dpi.DpiScaleY);
+        }
+        else
+        {
+            var largest = LargestPicture();
+            var scale = Math.Clamp(_viewModel.Settings.ScreenWindowScale, 0.2, 1);
+            picture = new Size(largest.Width * scale, largest.Height * scale);
+        }
+        var width = Math.Max(MinWidth, picture.Width + ActualWidth - Picture.ActualWidth);
+        var height = Math.Max(MinHeight, picture.Height + ActualHeight - Picture.ActualHeight);
+        if (Math.Abs(width - ActualWidth) < 1 && Math.Abs(height - ActualHeight) < 1)
+            return;
         var left = Left + (ActualWidth - width) / 2;
         var top = Top + (ActualHeight - height) / 2;
         (Width, Height) = (width, height);
-        Left = left;
-        Top = Math.Max(top, SystemParameters.VirtualScreenTop); // keep the title bar reachable
+        // Keep the title bar reachable.
+        Left = Math.Max(left, SystemParameters.VirtualScreenLeft);
+        Top = Math.Max(top, SystemParameters.VirtualScreenTop);
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MinMaxInfo
+    {
+        public int ReservedX, ReservedY;
+        public int MaxWidth, MaxHeight;
+        public int MaxLeft, MaxTop;
+        public int MinTrackWidth, MinTrackHeight;
+        public int MaxTrackWidth, MaxTrackHeight;
     }
 }

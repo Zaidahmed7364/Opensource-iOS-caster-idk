@@ -39,7 +39,7 @@ public sealed partial class ScreenViewModel : ObservableObject
     /// <summary>A message for the user. Raised on a background thread.</summary>
     public event Action<string>? Notification;
 
-    /// <summary>The picture may have another shape. Raised on a background thread.</summary>
+    /// <summary>The picture may have another shape or size. Raised on a background thread.</summary>
     public event Action? PictureChanged;
 
     [ObservableProperty] private string _statusText = "";
@@ -53,13 +53,25 @@ public sealed partial class ScreenViewModel : ObservableObject
     [ObservableProperty] private double _microphoneVolume;
     [ObservableProperty] private AudioDevice? _microphoneDevice;
 
+    /// <summary>One pixel of the phone is one pixel of the window, even if that is larger than the monitor.</summary>
+    public bool FullSize
+    {
+        get => _settings.ScreenFullSize;
+        set
+        {
+            _settings.ScreenFullSize = value;
+            OnPropertyChanged();
+            PictureChanged?.Invoke();
+        }
+    }
+
     public string AppVolumeText => $"{AppVolume:0}%";
     public string MicrophoneVolumeText => $"{MicrophoneVolume:0}%";
     public string DelayText => $"{DelayMs:0} ms";
 
     public void Start()
     {
-        Engine = new MediaEngine(virtualCamera: false);
+        Engine = new MediaEngine(virtualCamera: false, capturablePreview: true);
         Engine.Error += message => Notification?.Invoke(message);
         var (pixels, width, height) = SlateRenderer.Render(1080, 2340, "Phone screen",
             "Plug in the iPhone, open AnyCam on it and tap the button next to “Share the screen over USB”.", cameraIcon: false);

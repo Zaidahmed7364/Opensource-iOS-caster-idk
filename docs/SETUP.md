@@ -8,9 +8,8 @@ You need:
 
 ## 1. Windows app
 
-1. Download **AnyCam-Windows-x64.zip**:
-   - from the [latest Windows build](https://github.com/Zaidahmed7364/Opensource-iOS-caster-idk/actions/workflows/windows.yml) (open the newest green run → *Artifacts*; you must be signed in to GitHub).
-2. Extract it to a folder you keep, e.g. `C:\Tools\AnyCam`.
+1. Download **AnyCam-Windows-x64.zip** from the [latest release](https://github.com/Zaidahmed7364/Opensource-iOS-caster-idk/releases/latest).
+2. Extract it to a folder you keep, e.g. `C:\Tools\AnyCam`. Not inside `C:\Program Files`, or it can't update itself.
 3. Run **AnyCam.exe**.
 4. Open the **Output** tab → **Install virtual camera** and approve the Windows admin prompt.
    This copies the camera driver (a normal DLL, not a kernel driver) to `C:\Program Files\AnyCam\VirtualCamera` and registers it.
@@ -21,13 +20,26 @@ The bottom-right corner of AnyCam should now say **Virtual camera ready**.
 > **USB (recommended for recording):** install **iTunes for Windows** from apple.com (not the Microsoft Store version).
 > It includes *Apple Mobile Device Support*, which lets AnyCam talk to the iPhone over the cable. Sideloadly needs it too.
 
+### Update the Windows app
+
+Run **AnyCam Updater.exe**, in the same folder. It looks for a new version on GitHub, installs it and opens AnyCam.
+If there is nothing new it just opens AnyCam, so you can use it as your normal shortcut.
+
+- It asks before closing an open AnyCam.
+- It installs only a download that matches the checksum published with the release.
+- If the files can't be replaced, or the new version stops with an error in its first seconds, it puts the old version back.
+- Your settings, recordings and any files you added to the folder stay.
+- If the webcam part changed too, it asks first, and Windows asks for permission.
+
+If you have a version without **AnyCam Updater.exe**, download the zip once more and extract it over the old folder.
+
 ## 2. iPhone app (sideloading, no Mac)
 
 AnyCam isn't on the App Store, so you install it with your own Apple ID. Apple lets a free Apple ID sign apps for **7 days**.
 After that the app stops opening until you refresh it (Sideloadly and AltStore can do this automatically).
 A paid Apple Developer account makes the signature last a year.
 
-1. Download **AnyCam-unsigned.ipa** from the [latest iOS build](https://github.com/Zaidahmed7364/Opensource-iOS-caster-idk/actions/workflows/ios.yml) (*Artifacts*, then unzip it).
+1. Download **AnyCam-unsigned.ipa** from the [latest release](https://github.com/Zaidahmed7364/Opensource-iOS-caster-idk/releases/latest).
 2. Install **[Sideloadly](https://sideloadly.io)** on the PC (follow its instructions to install iTunes and iCloud from apple.com).
 3. Connect the iPhone with USB, unlock it and tap **Trust This Computer**.
 4. In Sideloadly, drop in `AnyCam-unsigned.ipa`, enter your Apple ID and click **Start**.
@@ -38,6 +50,18 @@ A paid Apple Developer account makes the signature last a year.
    Local Network is required for Wi-Fi: without it the PC can't find or reach the phone.
 
 To avoid the weekly expiry, turn on Sideloadly's *automatic refresh*, or use [AltStore](https://altstore.io) with AltServer running on the PC (it refreshes over Wi-Fi).
+
+### Update the iPhone app
+
+The app shows a line at the top when a newer build is out. To see this it asks GitHub for the newest build number each time
+it opens. iOS doesn't let it install the update itself.
+
+- **Sideloadly:** download the new **AnyCam-unsigned.ipa** from the [latest release](https://github.com/Zaidahmed7364/Opensource-iOS-caster-idk/releases/latest) and install it
+  over the old one with the same Apple ID. Don't delete the app first. Sideloadly's automatic refresh only renews the
+  signature, it doesn't fetch new versions.
+- **AltStore:** add this source once, and AltStore itself lists new versions for you to install:
+  `https://github.com/Zaidahmed7364/Opensource-iOS-caster-idk/releases/latest/download/altstore.json`. AltServer must be running on your PC. We haven't tested this way yet. An app
+  installed with Sideloadly may stay as a second copy, which you can delete.
 
 ## 3. Connect
 

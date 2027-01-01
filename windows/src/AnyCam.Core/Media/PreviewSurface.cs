@@ -3,11 +3,13 @@ using Vortice.DXGI;
 
 namespace AnyCam.Core.Media;
 
-/// <summary>A flip-model swap chain bound to a window (the preview area). Used only on the engine thread.</summary>
+/// <summary>A swap chain bound to a window (the preview area). Used only on the engine thread.</summary>
 public sealed class PreviewSurface : IDisposable
 {
     private readonly GpuDevice _gpu;
     private readonly IntPtr _hwnd;
+    private readonly SwapEffect _swapEffect;
+    private readonly uint _bufferCount;
     private IDXGISwapChain1? _swapChain;
     private ID3D11RenderTargetView? _target;
     private int _width;
@@ -15,8 +17,13 @@ public sealed class PreviewSurface : IDisposable
     private int _pendingWidth;
     private int _pendingHeight;
 
-    public PreviewSurface(GpuDevice gpu, IntPtr hwnd, int width, int height)
+    /// <param name="capturable">
+    /// Draws the older way, which programs that copy the window with BitBlt can see. OBS does that unless told
+    /// otherwise, and gets a white or black picture from a flip-model swap chain.
+    /// </param>
+    public PreviewSurface(GpuDevice gpu, IntPtr hwnd, int width, int height, bool capturable = false)
     {
+        (_swapEffect, _bufferCount) = capturable ? (SwapEffect.Discard, 1u) : (SwapEffect.FlipDiscard, 2u);
         _gpu = gpu;
         _hwnd = hwnd;
         _pendingWidth = Math.Max(width, 1);
@@ -83,7 +90,7 @@ public sealed class PreviewSurface : IDisposable
         _width = _pendingWidth;
         _height = _pendingHeight;
         var description = new SwapChainDescription1((uint)_width, (uint)_height, Format.B8G8R8A8_UNorm, false,
-            Usage.RenderTargetOutput, 2, Scaling.Stretch, SwapEffect.FlipDiscard, AlphaMode.Ignore, SwapChainFlags.None);
+            Usage.RenderTargetOutput, _bufferCount, Scaling.Stretch, _swapEffect, AlphaMode.Ignore, SwapChainFlags.None);
         _swapChain = factory.CreateSwapChainForHwnd(_gpu.Device, _hwnd, description, null, null);
         factory.MakeWindowAssociation(_hwnd, WindowAssociationFlags.IgnoreAll);
         CreateTarget();
@@ -95,7 +102,7 @@ public sealed class PreviewSurface : IDisposable
         _gpu.Context.ClearState();
         _width = _pendingWidth;
         _height = _pendingHeight;
-        _swapChain!.ResizeBuffers(2, (uint)_width, (uint)_height, Format.B8G8R8A8_UNorm, SwapChainFlags.None).CheckError();
+        _swapChain!.ResizeBuffers(_bufferCount, (uint)_width, (uint)_height, Format.B8G8R8A8_UNorm, SwapChainFlags.None).CheckError();
         CreateTarget();
     }
 
