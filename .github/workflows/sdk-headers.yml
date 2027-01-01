@@ -1,0 +1,16 @@
+# Temporary: prints the parts of the iOS 27 SDK that screen sharing needs.
+name: SDK headers
+on:
+  push:
+jobs:
+  print:
+    runs-on: xcode-27
+    timeout-minutes: 5
+    steps:
+      - run: |
+          xcodebuild -version
+          cd "$(xcrun --sdk iphoneos --show-sdk-path)/System/Library/Frameworks/ScreenCaptureKit.framework"
+          find . -type f
+          for f in Headers/*.h; do echo "=== $f"; grep -vE '^ *(\*|/\*|//)' "$f"; done
+          grep -rn "mach\|orientation\|Orientation" Headers | head -40
+          cat Modules/*.swiftmodule/arm64e-apple-ios.swiftinterface | head -400
