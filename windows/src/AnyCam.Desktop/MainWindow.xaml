@@ -451,7 +451,7 @@
                                                    Text="Shows the whole iPhone in a window of its own. The camera disconnects while that window is open." />
                                         <CheckBox Margin="0,10,0,0" Content="Full resolution for OBS" IsChecked="{Binding FullSize}" />
                                         <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0"
-                                                   Text="OBS gets as many pixels as the window has. This makes the window as large as the phone's picture, which can be larger than your monitor. OBS still sees all of it, also behind other windows." />
+                                                   Text="OBS gets as many pixels as the window has. This makes the window as large as the phone's picture, which can be larger than your monitor. OBS still sees all of it with the capture method “Windows 10 (1903 and up)”." />
                                     </StackPanel>
                                 </Border>
 
@@ -487,7 +487,7 @@
                                     <StackPanel>
                                         <TextBlock Style="{StaticResource CardTitle}" Text="Streaming with OBS" />
                                         <TextBlock Style="{StaticResource Hint}"
-                                                   Text="1. Sources › + › Window Capture, window “AnyCam Screen”, any capture method.&#x0a;2. Tick “Capture Audio (BETA)” there. It includes the phone's microphone when that is on.&#x0a;3. In Settings › Audio, turn Desktop Audio off, or viewers hear everything twice.&#x0a;&#x0a;Other windows may cover the screen window, but don't minimize it." />
+                                                   Text="1. Sources › + › Window Capture, window “AnyCam Screen”, capture method “Windows 10 (1903 and up)”.&#x0a;2. Tick “Capture Audio (BETA)” there. It includes the phone's microphone when that is on.&#x0a;3. In Settings › Audio, turn Desktop Audio off, or viewers hear everything twice.&#x0a;&#x0a;Other windows may cover the screen window, but don't minimize it." />
                                     </StackPanel>
                                 </Border>
                             </StackPanel>

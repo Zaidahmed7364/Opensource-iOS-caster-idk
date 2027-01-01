@@ -101,8 +101,7 @@ To stop, tap the red recording mark at the top of the iPhone, or the button in A
 
 In OBS (30.1 or newer):
 
-1. *Sources › + › Window Capture*. Window: **AnyCam Screen**. If the picture is white or black, set *Capture method* to
-   **Windows 10 (1903 and up)**.
+1. *Sources › + › Window Capture*. Window: **AnyCam Screen**. Capture method: **Windows 10 (1903 and up)**.
 2. Tick **Capture Audio (BETA)** in the same place. It carries the sound and the microphone.
 3. In *Settings › Audio*, set **Desktop Audio** to **Disabled**, or viewers hear everything twice.
 
@@ -110,7 +109,7 @@ Good to know:
 
 - iOS 27 and newer share the screen at its full resolution. Older ones only give apps a picture about 890 pixels wide.
 - OBS gets as many pixels as the window has. Tick **Full resolution for OBS** in the **Screen** tab to make the window as
-  large as the phone's picture, even if it doesn't fit your monitor.
+  large as the phone's picture, even if it doesn't fit your monitor. The capture method above then still gets all of it.
 - Other windows may cover the screen window, but a minimized window freezes in OBS.
 - The PC plays your own voice back to you. To avoid that, choose another output for the microphone in the **Screen**
   tab, such as a monitor without speakers. OBS still gets it. To have the voice as its own OBS source, choose

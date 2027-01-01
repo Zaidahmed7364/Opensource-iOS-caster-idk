@@ -44,7 +44,7 @@ public class ScreenWindowTests(ITestOutputHelper output)
             var handle = new WindowInteropHelper(window).Handle;
             GetClientRect(handle, out var client);
             output.WriteLine($"GPU {viewModel.Engine!.Stats.Gpu}, client {client.Right}x{client.Bottom}");
-            return result((client.Right, client.Bottom), Copy(handle, client.Right, client.Bottom));
+            return result((client.Right, client.Bottom), Copy(handle, client.Right, client.Bottom, wholeWindow: fullSize));
         }
         finally
         {
@@ -53,14 +53,19 @@ public class ScreenWindowTests(ITestOutputHelper output)
         }
     }
 
-    /// <summary>Copies the window the way OBS does with "BitBlt", and looks at the left edge, which has no text.</summary>
-    private List<(int R, int G, int B)> Copy(IntPtr window, int width, int height)
+    /// <summary>
+    /// Copies the window and looks at the left edge, which has no text. Either the way OBS does with "BitBlt", which
+    /// only sees what is on the monitor, or all that Windows has of it, like OBS's "Windows 10 (1903 and up)".
+    /// </summary>
+    private List<(int R, int G, int B)> Copy(IntPtr window, int width, int height, bool wholeWindow)
     {
         var source = GetDC(window);
         var copy = CreateCompatibleDC(source);
         var bitmap = CreateCompatibleBitmap(source, width, height);
         SelectObject(copy, bitmap);
-        Assert.True(BitBlt(copy, 0, 0, width, height, source, 0, 0, 0x00CC0020));
+        Assert.True(wholeWindow
+            ? PrintWindow(window, copy, 3) // the client area, as composed by Windows
+            : BitBlt(copy, 0, 0, width, height, source, 0, 0, 0x00CC0020));
         var colors = new List<(int, int, int)>();
         for (var i = 1; i < 10; i++)
         {
@@ -101,6 +106,7 @@ public class ScreenWindowTests(ITestOutputHelper output)
     [DllImport("user32.dll")] private static extern bool GetClientRect(IntPtr window, out Rect rect);
     [DllImport("user32.dll")] private static extern IntPtr GetDC(IntPtr window);
     [DllImport("user32.dll")] private static extern int ReleaseDC(IntPtr window, IntPtr dc);
+    [DllImport("user32.dll")] private static extern bool PrintWindow(IntPtr window, IntPtr dc, uint flags);
     [DllImport("gdi32.dll")] private static extern IntPtr CreateCompatibleDC(IntPtr dc);
     [DllImport("gdi32.dll")] private static extern IntPtr CreateCompatibleBitmap(IntPtr dc, int width, int height);
     [DllImport("gdi32.dll")] private static extern IntPtr SelectObject(IntPtr dc, IntPtr item);
