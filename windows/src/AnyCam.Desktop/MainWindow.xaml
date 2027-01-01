@@ -434,6 +434,66 @@
                         </ScrollViewer>
                     </TabItem>
 
+                    <!-- ===================== Screen ===================== -->
+                    <TabItem>
+                        <TabItem.Header>
+                            <TextBlock Text="Screen" Style="{StaticResource TabText}" />
+                        </TabItem.Header>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14,10,14,10" DataContext="{Binding Screen}">
+                            <StackPanel>
+                                <Border Style="{StaticResource Card}">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource CardTitle}" Text="Phone screen over USB" />
+                                        <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" />
+                                        <Button x:Name="ScreenButton" Style="{StaticResource AccentButton}" HorizontalAlignment="Left" Margin="0,10,0,0"
+                                                Content="{Binding ButtonText}" Click="ScreenWindow_Click" />
+                                        <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,0"
+                                                   Text="Shows the whole iPhone in a window of its own. The camera disconnects while that window is open." />
+                                        <CheckBox Margin="0,10,0,0" Content="Full resolution for OBS" IsChecked="{Binding FullSize}" />
+                                        <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0"
+                                                   Text="OBS gets as many pixels as the window has. This makes the window as large as the phone's picture, which can be larger than your monitor. OBS still sees all of it with the capture method “Windows 10 (1903 and up)”." />
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Style="{StaticResource Card}">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource CardTitle}" Text="Sound" />
+                                        <CheckBox Content="Sound of games and apps" IsChecked="{Binding AppEnabled}" />
+                                        <c:SliderRow Margin="0,8,0,0" Label="Volume" ValueText="{Binding AppVolumeText}" Value="{Binding AppVolume}" Minimum="0" Maximum="100" TickFrequency="1" DefaultValue="100" />
+                                        <TextBlock Style="{StaticResource FieldLabel}" Text="Plays on" />
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource ToolPushButton}" Content="↻" ToolTip="Refresh devices" Margin="6,0,0,0" Command="{Binding RefreshDevicesCommand}" />
+                                            <ComboBox ItemsSource="{Binding Devices}" SelectedItem="{Binding AppDevice}" DisplayMemberPath="Name" />
+                                        </DockPanel>
+                                        <c:SliderRow Margin="0,10,0,0" Label="Sound delay (lip sync)" ValueText="{Binding DelayText}" Value="{Binding DelayMs}" Minimum="0" Maximum="500" TickFrequency="10" SmallChange="10" IsSnapToTickEnabled="True" DefaultValue="0" />
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Style="{StaticResource Card}">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource CardTitle}" Text="Phone microphone" />
+                                        <CheckBox Content="Use the phone's microphone" IsChecked="{Binding MicrophoneEnabled}" />
+                                        <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0" Text="{Binding MicrophoneText}"
+                                                   Visibility="{Binding MicrophoneText, Converter={StaticResource NotEmptyToVisibility}}" />
+                                        <c:SliderRow Margin="0,8,0,0" Label="Volume" ValueText="{Binding MicrophoneVolumeText}" Value="{Binding MicrophoneVolume}" Minimum="0" Maximum="100" TickFrequency="1" DefaultValue="100" />
+                                        <TextBlock Style="{StaticResource FieldLabel}" Text="Plays on" />
+                                        <ComboBox ItemsSource="{Binding Devices}" SelectedItem="{Binding MicrophoneDevice}" DisplayMemberPath="Name" />
+                                        <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0"
+                                                   Text="To not hear yourself, pick an output nobody listens to, such as a monitor without speakers. OBS still gets the sound." />
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Style="{StaticResource Card}">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource CardTitle}" Text="Streaming with OBS" />
+                                        <TextBlock Style="{StaticResource Hint}"
+                                                   Text="1. Sources › + › Window Capture, window “AnyCam Screen”, capture method “Windows 10 (1903 and up)”.&#x0a;2. Tick “Capture Audio (BETA)” there. It includes the phone's microphone when that is on.&#x0a;3. In Settings › Audio, turn Desktop Audio off, or viewers hear everything twice.&#x0a;&#x0a;Other windows may cover the screen window, but don't minimize it." />
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </TabItem>
+
                     <!-- ===================== Audio ===================== -->
                     <TabItem>
                         <TabItem.Header>

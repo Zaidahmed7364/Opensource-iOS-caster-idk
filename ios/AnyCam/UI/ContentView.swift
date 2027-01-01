@@ -13,6 +13,7 @@ struct ContentView: View {
                 UpdateNotice()
                 content
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                ScreenShareCard()
                 BrowserCard()
                 footer
             }

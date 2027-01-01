@@ -141,6 +141,9 @@ public sealed class VideoStreamInfo
     public int Height { get; set; }
     public double Fps { get; set; } = 30;
     public long Bitrate { get; set; }
+
+    /// <summary>Clockwise degrees to turn the picture by (screen sharing).</summary>
+    public int Rotation { get; set; }
     public string? ColorSpace { get; set; }
     public string? Range { get; set; }
 
@@ -157,6 +160,9 @@ public sealed class AudioStreamInfo
     public int SampleRate { get; set; } = 48000;
     public int Channels { get; set; } = 1;
     public string Format { get; set; } = "s16le";
+
+    /// <summary>"app" or "mic" when sharing a screen, which has both.</summary>
+    public string? Source { get; set; }
 }
 
 /// <summary>`event` from the camera.</summary>

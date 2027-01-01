@@ -20,15 +20,6 @@ public enum SessionStatus
     Reconnecting,
 }
 
-/// <summary>Where the phone's microphone goes.</summary>
-public sealed record AudioOutputSettings
-{
-    public bool Enabled { get; init; }
-    public string? DeviceId { get; init; }
-    public int DelayMs { get; init; }
-    public float Volume { get; init; } = 1;
-}
-
 /// <summary>
 /// One phone connection with automatic reconnects. Routes media to the engine, recorder and audio
 /// output, keeps the latest caps/state, and sends camera commands. Events fire on background threads.
@@ -39,7 +30,7 @@ public sealed class CameraSession : IAsyncDisposable
         Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "0.1.0";
 
     private readonly MediaEngine _engine;
-    private readonly AudioPlayback _audio = new();
+    private readonly AudioRoute _audio = new();
     private readonly object _lock = new();
     private readonly object _runLock = new();
     private readonly ConcurrentDictionary<string, string> _usbPhoneIds = new(); // USB serial number → phone id (from hello)
@@ -49,7 +40,6 @@ public sealed class CameraSession : IAsyncDisposable
     private Task? _runTask;
     private volatile string? _phoneId; // the phone the current run is talking to, once known
     private Mp4Recorder? _recorder;
-    private AudioOutputSettings _audioSettings = new();
     private bool _virtualCameraLive;
     private int _pingId;
     private int _photoId;
@@ -62,6 +52,7 @@ public sealed class CameraSession : IAsyncDisposable
     public CameraSession(MediaEngine engine)
     {
         _engine = engine;
+        _audio.Failed += Notify;
         _engine.KeyframeNeeded += () => _connection?.Send(HostMessages.Keyframe());
         _engine.VirtualCameraConsumerChanged += request =>
         {
@@ -312,7 +303,7 @@ public sealed class CameraSession : IAsyncDisposable
     private void OnDisconnected()
     {
         _engine.ClearVideo();
-        _audio.Stop();
+        _audio.Format = null;
         StopRecording();
         Video = null;
         AudioFormat = null;
@@ -421,7 +412,7 @@ public sealed class CameraSession : IAsyncDisposable
                     break;
                 case "audio":
                     AudioFormat = message.As<AudioStreamInfo>();
-                    RestartAudio();
+                    _audio.Format = AudioFormat;
                     break;
                 case "pong":
                     if (message["ts"] is JsonValue ts && ts.TryGetValue(out long sent))
@@ -628,35 +619,8 @@ public sealed class CameraSession : IAsyncDisposable
 
     public AudioOutputSettings AudioSettings
     {
-        get => _audioSettings;
-        set
-        {
-            var previous = _audioSettings;
-            _audioSettings = value;
-            if (_audio.IsPlaying && previous with { Volume = value.Volume } == value)
-            {
-                _audio.Volume = value.Volume; // volume only: no restart (no glitch)
-                return;
-            }
-            RestartAudio();
-        }
-    }
-
-    private void RestartAudio()
-    {
-        _audio.Stop();
-        var format = AudioFormat;
-        if (!_audioSettings.Enabled || format is null)
-            return;
-        try
-        {
-            _audio.Volume = _audioSettings.Volume;
-            _audio.Start(_audioSettings.DeviceId, format.SampleRate, format.Channels, _audioSettings.DelayMs);
-        }
-        catch (Exception ex)
-        {
-            Notify($"Couldn't start audio output: {ex.Message}");
-        }
+        get => _audio.Settings;
+        set => _audio.Settings = value;
     }
 
     public async ValueTask DisposeAsync()

@@ -39,6 +39,9 @@ jobs:
       - name: Unit tests
         run: dotnet test windows/src/AnyCam.Tests/AnyCam.Tests.csproj -c Release --nologo
 
+      - name: Window tests
+        run: dotnet test windows/src/AnyCam.Desktop.Tests/AnyCam.Desktop.Tests.csproj -c Release --nologo --logger "console;verbosity=detailed"
+
       - name: Updater unit tests
         run: dotnet test windows/src/AnyCam.Updater.Tests/AnyCam.Updater.Tests.csproj -c Release --nologo
 

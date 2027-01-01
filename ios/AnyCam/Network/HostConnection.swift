@@ -217,8 +217,8 @@ final class HostConnection: @unchecked Sendable {
         send(Packet.make(.control, payload: payload))
     }
 
-    func sendAudio(_ pcm: Data, timestamp: Int64) {
-        send(Packet.make(.audio, timestamp: timestamp, payload: pcm))
+    func sendAudio(_ pcm: Data, flags: UInt8 = 0, timestamp: Int64) {
+        send(Packet.make(.audio, flags: flags, timestamp: timestamp, payload: pcm))
     }
 
     func sendPhoto(_ payload: Data) {

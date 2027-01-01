@@ -1,17 +1,22 @@
 import AVFoundation
 import CoreMedia
 
-/// Converts microphone sample buffers (whatever the hardware delivers: Float32 or Int16, 44.1 or
-/// 48 kHz, mono or stereo) to the protocol's audio format: signed 16-bit little-endian, 48 kHz, mono.
+/// Converts audio sample buffers (whatever iOS delivers: Float32 or Int16 of either byte order, 44.1 or
+/// 48 kHz, mono or stereo) to the protocol's audio format: signed 16-bit little-endian, 48 kHz.
 final class AudioConverter {
     static let sampleRate = 48_000
-    static let channels = 1
 
-    private let outputFormat = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: Double(AudioConverter.sampleRate),
-                                             channels: AVAudioChannelCount(AudioConverter.channels), interleaved: true)!
+    let channels: Int
+    private let outputFormat: AVAudioFormat
     private var inputFormat: AVAudioFormat?
     private var converter: AVAudioConverter?
     private var lastDescription = AudioStreamBasicDescription()
+
+    init(channels: Int = 1) {
+        self.channels = channels
+        outputFormat = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: Double(AudioConverter.sampleRate),
+                                     channels: AVAudioChannelCount(channels), interleaved: true)!
+    }
 
     /// Returns PCM bytes for the buffer, or nil if it couldn't be converted.
     func convert(_ sampleBuffer: CMSampleBuffer) -> Data? {
@@ -54,7 +59,7 @@ final class AudioConverter {
             return input
         }
         guard status != .error, error == nil, output.frameLength > 0, let samples = output.int16ChannelData else { return nil }
-        let byteCount = Int(output.frameLength) * AudioConverter.channels * MemoryLayout<Int16>.size
+        let byteCount = Int(output.frameLength) * channels * MemoryLayout<Int16>.size
         return Data(bytes: samples[0], count: byteCount)
     }
 

@@ -20,7 +20,7 @@ env:
 
 jobs:
   build:
-    runs-on: macos-26
+    runs-on: xcode-27 # the iOS 27 SDK, for ScreenCaptureKit
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
@@ -30,6 +30,9 @@ jobs:
 
       - name: Test the browser viewer code
         run: swift test --package-path ios/BrowserStream
+
+      - name: Test the screen sharing code
+        run: swift test --package-path ios
 
       # Extra addresses play other computers on the same Wi-Fi.
       - name: Test who may connect to the phone
@@ -68,6 +71,8 @@ jobs:
         run: |
           mkdir -p Payload
           cp -R ios/build/Build/Products/Release-iphoneos/AnyCam.app Payload/
+          otool -L Payload/AnyCam.app/AnyCam | grep 'ScreenCaptureKit.*weak' # or it won't open before iOS 27
+          plutil -p Payload/AnyCam.app/PlugIns/AnyCamScreen.appex/Info.plist | grep -A4 NSExtension
           zip -qry AnyCam-unsigned.ipa Payload
 
       - uses: actions/upload-artifact@v6
@@ -76,6 +81,7 @@ jobs:
           path: AnyCam-unsigned.ipa
 
   simulator:
+    # Not xcode-27: the iOS 27 Simulator didn't get going there within 15 minutes. This job doesn't need its SDK.
     runs-on: macos-26
     timeout-minutes: 30
     steps:

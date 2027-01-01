@@ -152,7 +152,7 @@ final class StreamPipeline: CameraControllerDelegate {
             connection.sendControl([
                 "t": "audio",
                 "sampleRate": AudioConverter.sampleRate,
-                "channels": AudioConverter.channels,
+                "channels": audioConverter.channels,
                 "format": "s16le",
             ])
         }
