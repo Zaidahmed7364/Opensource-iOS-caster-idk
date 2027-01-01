@@ -105,6 +105,13 @@ while (answer := pc.wait("pong", 30)) and answer.get("id") != 6 and time.time() 
     pass
 check(answer and answer.get("id") == 6, "the app still answers after 1500 strange messages")
 pc.close()
+
+# The camera has its own queue, which may still be busy with hundreds of starts and stops.
+pc = PC(USB)
+began = time.time()
+check(pc.wait("caps", 60), "the camera part still answers too")
+print(f"        after {time.time() - began:.1f} s")
+pc.close()
 time.sleep(1)
 
 stranger = PC(STRANGER)
