@@ -141,10 +141,13 @@ final class CameraController: NSObject, @unchecked Sendable {
     func start(with newSettings: StreamSettings) {
         sessionQueue.async {
             self.configure(newSettings)
-            if !self.session.isRunning {
-                self.session.startRunning()
+            // Without a camera, starting and stopping only blocks this queue for seconds.
+            if self.videoInput != nil {
+                if !self.session.isRunning {
+                    self.session.startRunning()
+                }
+                self.isRunning = true
             }
-            self.isRunning = true
             self.delegate?.cameraStateDidChange(self)
         }
     }
