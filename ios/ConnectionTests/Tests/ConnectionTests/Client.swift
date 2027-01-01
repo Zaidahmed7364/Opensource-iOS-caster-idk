@@ -20,18 +20,27 @@ final class Client {
     private(set) var received = Data()
 
     init(from source: String, port: UInt16) throws {
-        socket = Darwin.socket(AF_INET, SOCK_STREAM, 0)
-        var yes: Int32 = 1
-        setsockopt(socket, SOL_SOCKET, SO_NOSIGPIPE, &yes, socklen_t(MemoryLayout<Int32>.size))
-        let bound = Self.with(source, 0) { bind(socket, $0, $1) }
-        try XCTSkipIf(bound != 0, "\(source) is missing on this Mac, see Address")
         let phone = source == Address.usb ? Address.usb : Address.phone
         for _ in 0..<50 {
-            if Self.with(phone, port, { connect(socket, $0, $1) }) == 0 { return }
+            // A new socket each time: macOS doesn't let one try again.
+            let attempt = Darwin.socket(AF_INET, SOCK_STREAM, 0)
+            var yes: Int32 = 1
+            setsockopt(attempt, SOL_SOCKET, SO_NOSIGPIPE, &yes, socklen_t(MemoryLayout<Int32>.size))
+            if Self.with(source, 0, { bind(attempt, $0, $1) }) != 0 {
+                Darwin.close(attempt)
+                throw XCTSkip("\(source) is missing on this Mac, see Address")
+            }
+            if Self.with(phone, port, { connect(attempt, $0, $1) }) == 0 {
+                socket = attempt
+                return
+            }
+            Darwin.close(attempt)
             usleep(50_000) // the server is still starting
         }
-        throw XCTSkip("could not reach the server")
+        throw Unreachable()
     }
+
+    struct Unreachable: Error {}
 
     deinit { Darwin.close(socket) }
 
