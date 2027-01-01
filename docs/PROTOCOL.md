@@ -230,6 +230,22 @@ Capture a full-resolution still. The camera replies with a `PHOTO` packet carryi
 ```
 Dim / undim the phone screen (saves battery and heat during long sessions).
 
+## Screen sharing
+
+A phone that shares its screen uses the same framing, with these differences:
+
+- It listens on port `47201`, only while the user is sharing, and only on its own loopback address. The PC can
+  therefore reach it through the USB tunnel and not over Wi-Fi. There is no Bonjour record and no question on the phone.
+- Its `hello` has `"role":"screen"`. It sends no `caps` or `state`.
+- It acts on `start`, `stop`, `keyframe` and `ping`, and ignores everything else.
+- It sends two sounds. An `audio` message has `"source":"app"` (stereo) or `"source":"mic"` (mono). `AUDIO` packets
+  with flag `0x01` are the microphone, the others are the sound of apps. Each is announced before its first packet, and
+  the microphone only comes if the user turned it on.
+- Pictures are not turned. `video` has a `rotation` field: the degrees (0, 90, 180, 270) to turn the picture clockwise
+  for display. `{"t":"rotation","rotation":270}` announces a new value while the bitstream goes on.
+- `range` in `video` can be `"full"`.
+- While nothing moves on the screen, the phone repeats the last picture a few times per second.
+
 ## Flow control (camera side)
 
 TCP gives ordered, reliable delivery, so congestion shows up as a growing send queue. The camera must:

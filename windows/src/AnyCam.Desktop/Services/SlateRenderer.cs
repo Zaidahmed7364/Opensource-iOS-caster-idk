@@ -8,7 +8,7 @@ namespace AnyCam.Desktop.Services;
 /// <summary>Renders the "waiting for phone" image shown in the preview and the virtual camera.</summary>
 public static class SlateRenderer
 {
-    public static (byte[] Pixels, int Width, int Height) Render(int width, int height, string title, string subtitle)
+    public static (byte[] Pixels, int Width, int Height) Render(int width, int height, string title, string subtitle, bool cameraIcon = true)
     {
         var visual = new DrawingVisual();
         using (var context = visual.RenderOpen())
@@ -23,8 +23,11 @@ public static class SlateRenderer
             // Camera glyph: rounded body + lens.
             var center = new Point(width / 2.0, height / 2.0 - unit * 1.6);
             var body = new Rect(center.X - unit * 1.2, center.Y - unit * 0.75, unit * 2.4, unit * 1.5);
-            context.DrawRoundedRectangle(null, new Pen(new SolidColorBrush(Color.FromRgb(0x4C, 0x8D, 0xFF)), unit * 0.12), body, unit * 0.3, unit * 0.3);
-            context.DrawEllipse(null, new Pen(new SolidColorBrush(Color.FromRgb(0x4C, 0x8D, 0xFF)), unit * 0.12), center, unit * 0.42, unit * 0.42);
+            if (cameraIcon)
+            {
+                context.DrawRoundedRectangle(null, new Pen(new SolidColorBrush(Color.FromRgb(0x4C, 0x8D, 0xFF)), unit * 0.12), body, unit * 0.3, unit * 0.3);
+                context.DrawEllipse(null, new Pen(new SolidColorBrush(Color.FromRgb(0x4C, 0x8D, 0xFF)), unit * 0.12), center, unit * 0.42, unit * 0.42);
+            }
 
             var titleText = new FormattedText(title, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, typeface, unit * 1.1,
                 new SolidColorBrush(Color.FromRgb(0xF2, 0xF2, 0xF5)), 1.0);

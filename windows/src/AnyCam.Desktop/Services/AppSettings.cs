@@ -34,6 +34,11 @@ public sealed class AppSettings
 
     public ProcessingSettings Processing { get; set; } = new();
     public AudioOutputSettings Audio { get; set; } = new();
+    public AudioOutputSettings ScreenAudio { get; set; } = new() { Enabled = true };
+    public AudioOutputSettings ScreenMicrophone { get; set; } = new();
+
+    /// <summary>Size of the screen window, as a part of the largest that fits on the monitor.</summary>
+    public double ScreenWindowScale { get; set; } = 0.85;
 
     public string RecordingFolder { get; set; } =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "AnyCam");

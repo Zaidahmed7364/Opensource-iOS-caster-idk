@@ -1,7 +1,7 @@
 # Open source phone camera for your computer
 
 Use your iPhone as a webcam on Windows, for free. An open source alternative to
-DroidCam, with EasyCast-style screen casting and Android planned next.
+DroidCam, with EasyCast-style screen sharing over USB. Android is planned next.
 
 It is built on [AnyCam](https://github.com/kalyancodedifficult/AnyCam) (MIT),
 and still uses that name inside the apps. A name of its own is not chosen yet.
@@ -13,6 +13,8 @@ and still uses that name inside the apps. A name of its own is not chosen yet.
 
 - Webcam named "AnyCam" for Teams, Zoom, Discord, OBS and others (Windows 11)
 - USB or Wi-Fi, up to 4K, with sound
+- The iPhone's screen in a window of its own for OBS, with app sound and the
+  phone's microphone (USB only, [how to](docs/SETUP.md#share-the-iphones-screen-usb-only))
 - Zoom, focus, exposure and lens choice from the PC
 - Records the phone's original video on the PC
 - Can also be watched in a web browser on any computer, with nothing installed
@@ -34,6 +36,7 @@ the browser way.
   ([how it works](docs/BROWSER.md)).
 - **The phone asks before a new PC may use the camera.** In AnyCam, any device
   on the same Wi-Fi can turn the camera on while the app is open.
+- **Screen sharing over USB**, with the sound of apps and the microphone.
 - **A button on the phone to switch between front and back cameras.**
 
 Video is not encrypted, over Wi-Fi or in the browser. Use a network you trust.
@@ -44,12 +47,14 @@ Tested:
 
 - GitHub builds the iPhone app, the Windows app and the webcam driver.
 - The browser viewer: 11 automated tests, and in Chromium with test pictures.
-- The Windows app's 27 automated tests pass.
+- The Windows app's 29 automated tests pass.
 - Streaming over Wi-Fi from an iPhone 13 Pro Max on iOS 27, installed with
   Sideloadly.
 
 **Not tested:**
 
+- Screen sharing on a real iPhone. Both ends are tested separately with made-up
+  pictures and sound.
 - USB with a real iPhone. Reconnecting after a replug is tested only against a
   stand-in for Apple's USB service.
 - Other iPhone models, and delay, heat and battery use.
@@ -59,6 +64,7 @@ Tested:
 | Folder | What |
 |---|---|
 | `ios/AnyCam` | iPhone app |
+| `ios/ScreenShare` | Screen sharing. `swift test --package-path ios` tests it on a Mac |
 | `ios/BrowserStream` | Browser viewing, the parts without Apple SDKs |
 | `windows` | PC app, webcam driver and a simulated phone |
 | `docs/PROTOCOL.md` | How phone and PC talk. An Android app should follow it |

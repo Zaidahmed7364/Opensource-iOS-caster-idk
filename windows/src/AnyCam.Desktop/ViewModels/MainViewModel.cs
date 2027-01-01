@@ -27,6 +27,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     private int _refreshQueued;
     private long _notificationExpires;
     private bool _autoConnectSuppressed;
+    private bool _reconnectCameraLater;
 
     public MainViewModel(AppSettings settings)
     {
@@ -40,6 +41,8 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         Camera = new CameraViewModel(_session, settings);
         Picture = new PictureViewModel(_engine, settings);
         Audio = new AudioViewModel(_session, settings);
+        Screen = new ScreenViewModel(_discovery, settings);
+        Screen.Notification += message => _dispatcher.BeginInvoke(() => ShowNotification(message));
 
         _session.Changed += QueueRefresh;
         _session.Notification += message => _dispatcher.BeginInvoke(() => ShowNotification(message));
@@ -59,6 +62,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     public CameraViewModel Camera { get; }
     public PictureViewModel Picture { get; }
     public AudioViewModel Audio { get; }
+    public ScreenViewModel Screen { get; }
     public AppSettings Settings => _settings;
 
     public ObservableCollection<CameraEndpoint> Devices { get; } = [];
@@ -203,6 +207,27 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
             SelectedDevice = target;
             Connect(target);
         }
+    }
+
+    /// <summary>
+    /// Starts receiving the phone's screen. The camera is let go first: iOS stops it anyway once the user
+    /// leaves the app, and while it runs it can keep the microphone from the screen.
+    /// </summary>
+    public async Task StartScreenAsync()
+    {
+        _reconnectCameraLater = _session.Status != SessionStatus.Idle;
+        _autoConnectSuppressed = true;
+        Screen.Start();
+        await _session.DisconnectAsync();
+    }
+
+    public async Task StopScreenAsync()
+    {
+        await Screen.StopAsync();
+        if (!_reconnectCameraLater)
+            return;
+        _autoConnectSuppressed = false;
+        TryAutoConnect();
     }
 
     [RelayCommand]
@@ -443,6 +468,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
 
     private void RefreshStats()
     {
+        Screen.Refresh();
         var stats = _engine.Stats;
         if (IsConnected && _session.Video is { } video)
         {
@@ -485,6 +511,8 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         _timer.Stop();
+        _autoConnectSuppressed = true;
+        await Screen.StopAsync();
         _discovery.Dispose();
         await _session.DisposeAsync();
         _engine.Dispose();

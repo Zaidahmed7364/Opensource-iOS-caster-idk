@@ -7,6 +7,8 @@ public static class ProtocolConstants
 {
     public const int Version = 1;
     public const int DefaultPort = 47200;
+    /// <summary>Screen sharing runs next to the phone app and has its own port.</summary>
+    public const int ScreenPort = 47201;
     public const string ServiceType = "_anycam._tcp";
     public const int HeaderSize = 16;
     public const int MaxPayloadSize = 64 * 1024 * 1024;
@@ -26,6 +28,13 @@ public enum VideoFlags : byte
     None = 0,
     Keyframe = 0x01,
     ParameterSets = 0x02,
+}
+
+[Flags]
+public enum AudioFlags : byte
+{
+    None = 0,
+    Microphone = 0x01,
 }
 
 /// <summary>The 16-byte little-endian header that precedes every payload.</summary>

@@ -64,6 +64,34 @@ address shown under the picture. OBS can pass it on with **Start Virtual Camera*
 - **OBS:** *Sources › + › Video Capture Device › AnyCam*. Set *Resolution/FPS type* to *Custom* to pick 1920×1080, 3840×2160 or 1080×1920 (vertical).
 - **Record in AnyCam:** the **Record** button (or **F9**) saves the phone's original video and audio to MP4 in *Videos\AnyCam*, with no re-encoding. **Photo** takes a full-resolution still on the phone (great for thumbnails).
 
+## Share the iPhone's screen (USB only)
+
+Shows the whole iPhone in a PC window of its own, with the sound of games and apps, and the phone's microphone if you want it.
+
+1. Plug the iPhone in. In AnyCam on the PC, open the **Screen** tab and click **Open screen window**.
+2. In AnyCam on the iPhone, tap the button next to **Share the screen over USB**. Turn the **Microphone** on in that
+   sheet if you want to use it, then tap **Start Broadcast**. You can now leave AnyCam and open your game.
+3. To use the phone's microphone, also tick **Use the phone's microphone** on the PC. That box switches it at any time.
+
+To stop, tap the red recording mark at the top of the iPhone.
+
+In OBS (30.1 or newer):
+
+1. *Sources › + › Window Capture*. Window: **AnyCam Screen**. Capture method: **Windows 10 (1903 and up)**.
+2. Tick **Capture Audio (BETA)** in the same place. It carries the sound and the microphone.
+3. In *Settings › Audio*, set **Desktop Audio** to **Disabled**, or viewers hear everything twice.
+
+Good to know:
+
+- Other windows may cover the screen window, but a minimized window freezes in OBS.
+- The PC plays your own voice back to you. To avoid that, choose another output for the microphone in the **Screen**
+  tab, such as a monitor without speakers. OBS still gets it. To have the voice as its own OBS source, choose
+  **CABLE Input** of the free VB-Audio Virtual Cable there, and add **CABLE Output** in OBS as an *Audio Input Capture*.
+- Wear headphones on the phone, or its microphone also picks up the game from its speaker.
+- Everything on the phone is shown, including notifications. Turn on a Focus before you go live.
+- Apps with protected video, such as Netflix, show a black picture. iOS does that.
+- The camera does not work at the same time. It comes back when you close the screen window.
+
 ## Recommended settings for YouTube
 
 | Situation | Settings |
@@ -100,6 +128,8 @@ Recordings made with AnyCam's Record button already include the iPhone audio.
 | "iPhone (USB)" doesn't appear | Install iTunes from apple.com, unlock the phone and tap *Trust*. Try another cable or port. |
 | No "AnyCam" camera in apps | Output tab › *Install virtual camera*; make sure desktop apps may use the camera (step 1.5); restart the app. |
 | The app shows "Start AnyCam on this PC…" | That's the virtual camera's placeholder: AnyCam Desktop isn't running or no phone is connected. |
+| The screen window keeps waiting | The button on the phone must show AnyCam Screen and count down. If it does, update both apps to the same build. |
+| No phone microphone in the screen window | Turn Microphone **On** in the phone's sheet when you start sharing. Another app on the phone, such as a call, can also take it. |
 | Picture freezes on Wi-Fi | Lower the bitrate, use 5 GHz Wi-Fi, or use USB. AnyCam skips late frames to stay in sync. |
 | "No HEVC decoder" | Install *HEVC Video Extensions* from the Microsoft Store, or switch the codec to H.264. |
 | The iPhone app won't open after a week | The free signature expired: refresh it with Sideloadly/AltStore. |

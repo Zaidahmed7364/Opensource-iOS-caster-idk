@@ -16,6 +16,7 @@ public sealed class PreviewHost : HwndHost
     private const int WsClipSiblings = 0x04000000;
     private const int WmSize = 0x0005;
     private const int WmEraseBackground = 0x0014;
+    private const int WmSetCursor = 0x0020;
     private const int WmLeftButtonDown = 0x0201;
     private const int WmLeftButtonDoubleClick = 0x0203;
     private const int WmMouseWheel = 0x020A;
@@ -42,6 +43,9 @@ public sealed class PreviewHost : HwndHost
     public event Action<int>? SurfaceWheel;
 
     public IntPtr SurfaceHandle => _hwnd;
+
+    /// <summary>A plain arrow instead of the cross that says "click to focus".</summary>
+    public bool UseArrowCursor { get; set; }
 
     protected override HandleRef BuildWindowCore(HandleRef hwndParent)
     {
@@ -84,6 +88,10 @@ public sealed class PreviewHost : HwndHost
                 break;
             case WmEraseBackground:
                 handled = true; // the swap chain covers everything; avoids flicker
+                return new IntPtr(1);
+            case WmSetCursor when UseArrowCursor:
+                SetCursor(LoadCursorW(IntPtr.Zero, 32512)); // IDC_ARROW
+                handled = true;
                 return new IntPtr(1);
             case WmLeftButtonDown:
                 SurfaceClicked?.Invoke((short)(lParam.ToInt64() & 0xFFFF), (short)((lParam.ToInt64() >> 16) & 0xFFFF));
@@ -142,6 +150,9 @@ public sealed class PreviewHost : HwndHost
 
     [DllImport("user32.dll")]
     private static extern IntPtr LoadCursorW(IntPtr instance, int cursor);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr SetCursor(IntPtr cursor);
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
     private static extern IntPtr GetModuleHandleW(string? moduleName);

@@ -1,0 +1,11 @@
+<!-- Only the phone's picture, because OBS captures everything in this window. The controls are in MainWindow. -->
+<Window x:Class="AnyCam.Desktop.ScreenWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="clr-namespace:AnyCam.Desktop.Controls"
+        Title="AnyCam Screen" Icon="Assets/AnyCam.ico" Background="Black"
+        MinWidth="200" MinHeight="200" UseLayoutRounding="True">
+    <Grid x:Name="Picture">
+        <c:PreviewHost x:Name="Preview" UseArrowCursor="True" />
+    </Grid>
+</Window>

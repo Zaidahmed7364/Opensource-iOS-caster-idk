@@ -33,6 +33,7 @@ public sealed class MediaEngine : IDisposable
 {
     private const int MaxQueuedPackets = 12; // ~0.2–0.4 s; beyond that we skip to the next keyframe
 
+    private readonly bool _useVirtualCamera;
     private readonly Thread _thread;
     private readonly AutoResetEvent _wake = new(false);
     private readonly ConcurrentQueue<Action> _commands = new();
@@ -66,8 +67,10 @@ public sealed class MediaEngine : IDisposable
 
     private sealed record PreviewGeometry(int Width, int Height, Vector4 Map, Matrix3x2 ProgramToSource);
 
-    public MediaEngine()
+    /// <param name="virtualCamera">There is one virtual camera, so only one engine may feed it.</param>
+    public MediaEngine(bool virtualCamera = true)
     {
+        _useVirtualCamera = virtualCamera;
         _thread = new Thread(Run) { IsBackground = true, Name = "AnyCam media engine", Priority = ThreadPriority.AboveNormal };
         _thread.Start();
     }
@@ -229,7 +232,7 @@ public sealed class MediaEngine : IDisposable
         {
             _gpu = GpuDevice.Create();
             _processor = new FrameProcessor(_gpu);
-            _vcam = new VirtualCameraOutput();
+            _vcam = _useVirtualCamera ? new VirtualCameraOutput() : null;
             _stats = _stats with { Gpu = _gpu.AdapterName };
         }
         catch (Exception ex)
@@ -343,7 +346,9 @@ public sealed class MediaEngine : IDisposable
 
     private void PollVirtualCamera()
     {
-        var request = _vcam!.Poll();
+        if (_vcam is null)
+            return;
+        var request = _vcam.Poll();
         if (request != _vcamRequest)
         {
             _vcamRequest = request;

@@ -155,7 +155,8 @@ private final class PC {
     /// Skips everything up to the next packet of this type.
     func packet(_ type: PacketType) async throws -> (PacketHeader, Data) {
         while true {
-            let header = try XCTUnwrap(PacketHeader.decode(try await read(ProtocolConstants.headerSize)))
+            let bytes = try await read(ProtocolConstants.headerSize)
+            let header = try XCTUnwrap(PacketHeader.decode(bytes))
             let payload = header.length == 0 ? Data() : try await read(Int(header.length))
             if header.type == type.rawValue { return (header, payload) }
         }

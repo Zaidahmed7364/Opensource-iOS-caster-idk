@@ -9,6 +9,7 @@ namespace AnyCam.Desktop;
 public partial class MainWindow : Window
 {
     private readonly MainViewModel _viewModel;
+    private ScreenWindow? _screenWindow;
     private bool _closing;
     private bool _disposed;
 
@@ -79,6 +80,7 @@ public partial class MainWindow : Window
         _closing = true;
         SavePlacement();
         IsEnabled = false;
+        _screenWindow?.Close();
         try
         {
             await _viewModel.DisposeAsync();
@@ -89,6 +91,30 @@ public partial class MainWindow : Window
             // Close() can't be called from inside Closing (the dispose above may finish synchronously).
             _ = Dispatcher.BeginInvoke(new Action(Close));
         }
+    }
+
+    private async void ScreenWindow_Click(object sender, RoutedEventArgs e)
+    {
+        if (_screenWindow is not null)
+        {
+            _screenWindow.Close();
+            return;
+        }
+        var start = _viewModel.StartScreenAsync();
+        var window = new ScreenWindow(_viewModel.Screen);
+        _screenWindow = window;
+        ScreenButton.IsEnabled = false; // until the previous connection is gone
+        window.Closed += async (_, _) =>
+        {
+            ScreenButton.IsEnabled = false;
+            _screenWindow = null;
+            if (!_closing)
+                await _viewModel.StopScreenAsync();
+            ScreenButton.IsEnabled = true;
+        };
+        window.Show();
+        await start;
+        ScreenButton.IsEnabled = true;
     }
 
     private void ConnectByIp_Click(object sender, RoutedEventArgs e)
