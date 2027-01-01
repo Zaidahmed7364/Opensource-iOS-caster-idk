@@ -42,7 +42,7 @@ public sealed class DeviceDiscovery : IDisposable
                 {
                     var suffix = device.SerialNumber.Length > 6 ? device.SerialNumber[^6..] : device.SerialNumber;
                     var name = _usbDevices.Count(d => d.IsUsb) > 1 ? $"iPhone {usbIndex++} (USB · {suffix})" : "iPhone (USB)";
-                    endpoints.Add(new UsbEndpoint(name, device.DeviceId, device.SerialNumber, ProtocolConstants.DefaultPort));
+                    endpoints.Add(new UsbEndpoint(name, device.SerialNumber, ProtocolConstants.DefaultPort));
                 }
                 endpoints.AddRange(_networkCameras.Select(c => c.ToEndpoint()));
                 return endpoints;

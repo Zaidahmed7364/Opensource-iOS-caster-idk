@@ -23,7 +23,8 @@ public sealed class UsbmuxException(string message, int resultCode = -1) : Excep
 /// </summary>
 public static class Usbmux
 {
-    public const int ServicePort = 27015;
+    /// <summary>Where Apple's service listens. Only tests change it.</summary>
+    internal static int ServicePort { get; set; } = 27015;
     private const int PlistVersion = 1;
     private const int PlistMessage = 8;
 
@@ -67,6 +68,16 @@ public static class Usbmux
             }
         }
         return devices;
+    }
+
+    /// <summary>Opens a tunnel to the iPhone with this serial number, whatever device id it has right now.</summary>
+    public static async Task<NetworkStream> ConnectAsync(string serialNumber, int port, CancellationToken cancellationToken = default)
+    {
+        var devices = await ListDevicesAsync(cancellationToken).ConfigureAwait(false);
+        // The same phone can be listed a second time for Wi‑Fi syncing; that entry is not the cable.
+        var device = devices.FirstOrDefault(d => d.IsUsb && d.SerialNumber == serialNumber)
+            ?? throw new UsbmuxException("The iPhone isn't connected by USB. Plug it in and unlock it.", ResultBadDevice);
+        return await ConnectAsync(device.DeviceId, port, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Opens a tunnel to TCP <paramref name="port"/> on the device. The returned stream is the tunnel.</summary>

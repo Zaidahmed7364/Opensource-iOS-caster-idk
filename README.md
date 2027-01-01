@@ -6,7 +6,7 @@ DroidCam, with EasyCast-style screen casting and Android planned next.
 It is built on [AnyCam](https://github.com/kalyancodedifficult/AnyCam) (MIT),
 and still uses that name inside the apps. A name of its own is not chosen yet.
 
-**State: never run on a real iPhone.** Read
+**State: early.** It works over Wi-Fi on one real iPhone so far. Read
 [what is tested](#what-is-tested-and-what-is-not) first.
 
 ## What it does
@@ -44,15 +44,15 @@ Tested:
 
 - GitHub builds the iPhone app, the Windows app and the webcam driver.
 - The browser viewer: 11 automated tests, and in Chromium with test pictures.
-- AnyCam's 25 tests for the Windows app pass.
+- The Windows app's 27 automated tests pass.
+- Streaming over Wi-Fi from an iPhone 13 Pro Max on iOS 27, installed with
+  Sideloadly.
 
 **Not tested:**
 
-- **Nothing has run on a real iPhone yet.** AnyCam says the same of its own
-  version.
-- We have not run the Windows app. AnyCam reports that it works on Windows 11
-  with a simulated phone.
-- Installing with Sideloadly, and delay, heat and battery use.
+- USB with a real iPhone. Reconnecting after a replug is tested only against a
+  stand-in for Apple's USB service.
+- Other iPhone models, and delay, heat and battery use.
 
 ## For developers
 

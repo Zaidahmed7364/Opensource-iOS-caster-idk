@@ -39,12 +39,16 @@ public sealed record NetworkEndpoint(string DisplayName, string Host, int Port, 
     }
 }
 
-public sealed record UsbEndpoint(string DisplayName, int DeviceId, string SerialNumber, int Port) : CameraEndpoint(DisplayName)
+/// <summary>
+/// An iPhone on a cable, known by its serial number. Apple's service also gives it a device id, but a new one
+/// each time it is plugged in, so the id is looked up for every connection and never stored.
+/// </summary>
+public sealed record UsbEndpoint(string DisplayName, string SerialNumber, int Port) : CameraEndpoint(DisplayName)
 {
     public override string Key => $"usb:{SerialNumber}";
 
     public override TransportKind Kind => TransportKind.Usb;
 
     public override async Task<Stream> OpenAsync(CancellationToken cancellationToken) =>
-        await Usbmux.ConnectAsync(DeviceId, Port, cancellationToken).ConfigureAwait(false);
+        await Usbmux.ConnectAsync(SerialNumber, Port, cancellationToken).ConfigureAwait(false);
 }
