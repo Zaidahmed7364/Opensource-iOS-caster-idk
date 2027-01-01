@@ -16,6 +16,12 @@ final class BrowserServer: @unchecked Sendable {
     }
 
     static let port: UInt16 = 8080
+    private let port: UInt16
+
+    /// Only tests use another port.
+    init(port: UInt16 = BrowserServer.port) {
+        self.port = port
+    }
 
     /// Both are called on the main queue.
     var onStateChange: ((State) -> Void)?
@@ -23,18 +29,23 @@ final class BrowserServer: @unchecked Sendable {
 
     private final class Client {
         let connection: NWConnection
+        let address: String
         var received = Data()
         var hasRequest = false
         var isStreaming = false
         var wantsSnapshot = false
         var frames = FrameQueue()
 
-        init(_ connection: NWConnection) { self.connection = connection }
+        init(_ connection: NWConnection) {
+            self.connection = connection
+            address = connection.remoteAddress
+        }
     }
 
     private let queue = DispatchQueue(label: "anycam.browser")
     private var listener: NWListener?
     private var router = Router(accessCode: "")
+    private var limiter = GuessLimiter()
     private var clients: [ObjectIdentifier: Client] = [:]
     private var viewerCount = 0
     /// Wide enough for a call, and small enough not to disturb the PC stream.
@@ -57,7 +68,10 @@ final class BrowserServer: @unchecked Sendable {
     func start(accessCode: String, device: String) {
         queue.async { [self] in
             stopNow()
-            router = Router(accessCode: accessCode)
+            if accessCode != router.accessCode {
+                router = Router(accessCode: accessCode)
+                limiter = GuessLimiter()
+            }
             status.device = device
             report(.starting)
 
@@ -70,7 +84,7 @@ final class BrowserServer: @unchecked Sendable {
             parameters.prohibitedInterfaceTypes = [.cellular]
             do {
                 let listener = try NWListener(
-                    using: parameters, on: NWEndpoint.Port(rawValue: Self.port)!)
+                    using: parameters, on: NWEndpoint.Port(rawValue: port)!)
                 listener.stateUpdateHandler = { [weak self, weak listener] state in
                     guard let self, let listener, listener === self.listener else { return }
                     switch state {
@@ -168,10 +182,8 @@ final class BrowserServer: @unchecked Sendable {
     private func accept(_ connection: NWConnection) {
         guard listener != nil else { return connection.cancel() }
         let client = Client(connection)
-        guard clients.count < Router.maximumConnections else {
-            connection.start(queue: queue)
-            finish(client, with: HTTPResponse.tooManyConnections)
-            return
+        guard limiter.mayConnect(client.address, others: clients.values.map(\.address)) else {
+            return connection.cancel()
         }
         clients[ObjectIdentifier(client)] = client
         connection.stateUpdateHandler = { [weak self, weak client] state in
@@ -216,6 +228,13 @@ final class BrowserServer: @unchecked Sendable {
     }
 
     private func handle(_ request: HTTPRequest, from client: Client) {
+        if Router.needsCode(request) {
+            let now = ProcessInfo.processInfo.systemUptime
+            guard limiter.mayTry(client.address, at: now) else {
+                return finish(client, with: HTTPResponse.tooManyWrongCodes)
+            }
+            limiter.record(client.address, correct: router.isCorrect(request), at: now)
+        }
         var current = status
         current.viewers = viewerCount
         switch router.action(for: request, status: current) {

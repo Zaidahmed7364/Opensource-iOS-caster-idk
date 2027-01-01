@@ -102,4 +102,85 @@ final class BrowserStreamTests: XCTestCase {
             XCTAssertTrue(code.allSatisfy(\.isNumber))
         }
     }
+
+    // MARK: Guessing and connections
+
+    func testFiveWrongCodesPauseOnlyThatAddress() {
+        var limiter = GuessLimiter()
+        for _ in 0..<5 {
+            XCTAssertTrue(limiter.mayTry("a", at: 0))
+            limiter.record("a", correct: false, at: 0)
+        }
+        XCTAssertFalse(limiter.mayTry("a", at: 59))
+        XCTAssertTrue(limiter.mayTry("b", at: 59))
+        XCTAssertTrue(limiter.mayTry("a", at: 60))
+        limiter.record("a", correct: false, at: 60)
+        XCTAssertFalse(limiter.mayTry("a", at: 61))
+    }
+
+    func testManyAddressesTogetherAreLimitedButKnownViewersAreNot() {
+        var limiter = GuessLimiter()
+        limiter.record("viewer", correct: true, at: 0)
+        for n in 0..<GuessLimiter.wrongCodesInTotal { limiter.record("bot\(n)", correct: false, at: 1) }
+        XCTAssertFalse(limiter.mayTry("new", at: 2))
+        XCTAssertTrue(limiter.mayTry("viewer", at: 2))
+        XCTAssertTrue(limiter.mayTry("new", at: 3601))
+    }
+
+    func testGuessingTheWholeCodeTakesYears() {
+        // The fastest attacker: unlimited addresses, always trying as soon as allowed.
+        var limiter = GuessLimiter()
+        var guesses = 0
+        for second in 0..<86_400 {
+            for n in 0..<20 where limiter.mayTry("\(second)-\(n)", at: TimeInterval(second)) {
+                limiter.record("\(second)-\(n)", correct: false, at: TimeInterval(second))
+                guesses += 1
+            }
+        }
+        XCTAssertLessThan(guesses, 2500) // a day, out of 1,000,000 codes
+    }
+
+    func testStrangersCannotUseUpAllConnections() {
+        var limiter = GuessLimiter()
+        limiter.record("viewer", correct: true, at: 0)
+        var open: [String] = []
+        for n in 0..<200 where limiter.mayConnect("bot\(n % 50)", others: open) { open.append("bot\(n % 50)") }
+        XCTAssertEqual(open.count, GuessLimiter.connectionsOfStrangers)
+        XCTAssertTrue(limiter.mayConnect("viewer", others: open))
+        XCTAssertFalse(limiter.mayConnect("viewer", others: Array(repeating: "viewer", count: 8)))
+    }
+
+    // MARK: Which PC may use the camera
+
+    func testGateAsksOnceAndRemembers() {
+        var gate = HostGate()
+        func decide(_ address: String, active: String? = nil, asking: String? = nil) -> HostGate.Decision {
+            gate.decide(address: address, isUSB: false, isActive: active != nil, active: active, asking: asking)
+        }
+        XCTAssertEqual(decide("a"), .ask)
+        XCTAssertEqual(decide("a", asking: "a"), .ask)
+        XCTAssertEqual(decide("b", asking: "a"), .busy)
+        gate.answer(true, for: "a")
+        gate.answer(false, for: "b")
+        XCTAssertEqual(decide("a"), .admit)
+        XCTAssertEqual(decide("a", active: "a"), .admit)
+        XCTAssertEqual(decide("a", active: "c"), .busy)
+        XCTAssertEqual(decide("b"), .refuse)
+        XCTAssertEqual(decide("d", active: "a"), .busy)
+        XCTAssertEqual(gate.decide(address: "a", isUSB: false, isActive: true, active: nil, asking: nil), .busy)
+        XCTAssertEqual(gate.decide(address: "127.0.0.1", isUSB: true, isActive: true, active: "a", asking: nil), .admit)
+    }
+
+    func testRandomRequestsNeverOpenThePicture() {
+        let pieces = ["GET", "POST", " ", "/", "/video", "?code=", "012345", "12345", "&", "=", "%", "%00", "%30",
+                      "\r\n", "\r\n\r\n", "HTTP/1.1", "\u{0}", "é", "//", "..", "#"]
+        let router = Router(accessCode: "555555")
+        for _ in 0..<20_000 {
+            let text = (0..<Int.random(in: 1...12)).map { _ in pieces.randomElement()! }.joined()
+            guard case .complete(let request) = HTTPRequest.parse(Data((text + "\r\n\r\n").utf8)) else { continue }
+            let action = router.action(for: request, status: status)
+            XCTAssertNotEqual(action, .stream, text)
+            XCTAssertNotEqual(action, .snapshot, text)
+        }
+    }
 }

@@ -30,10 +30,8 @@ public struct Router {
         case stream
     }
 
-    /// Slows down guessing. Together with the connection limit it caps
-    /// guesses at a few per second against a million possible codes.
+    /// Slows down guessing. `GuessLimiter` does the rest.
     public static let wrongCodeDelay: TimeInterval = 1
-    public static let maximumConnections = 12
 
     public let accessCode: String
 
@@ -44,6 +42,15 @@ public struct Router {
     public static func makeAccessCode() -> String {
         let digits = String(Int.random(in: 0..<1_000_000))
         return String(repeating: "0", count: 6 - digits.count) + digits
+    }
+
+    /// Whether this request is for something that needs the code.
+    public static func needsCode(_ request: HTTPRequest) -> Bool {
+        request.method == "GET" && ["/video", "/snapshot.jpg", "/status"].contains(request.path)
+    }
+
+    public func isCorrect(_ request: HTTPRequest) -> Bool {
+        request.query["code"] == accessCode
     }
 
     public func action(for request: HTTPRequest, status: @autoclosure () -> StreamStatus) -> Action {
@@ -59,10 +66,10 @@ public struct Router {
                 extraHeaders: ["X-Frame-Options: DENY"],
                 body: Data(ViewerPage.html.utf8)))
         }
-        guard ["/video", "/snapshot.jpg", "/status"].contains(request.path) else {
+        guard Self.needsCode(request) else {
             return .respond(HTTPResponse.text(status: "404 Not Found", "Not found."))
         }
-        guard request.query["code"] == accessCode else {
+        guard isCorrect(request) else {
             return .reject(HTTPResponse.text(
                 status: "403 Forbidden", "Wrong or missing access code."))
         }

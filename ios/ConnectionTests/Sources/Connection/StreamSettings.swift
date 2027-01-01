@@ -1,0 +1,1 @@
+../../../AnyCam/Support/StreamSettings.swift

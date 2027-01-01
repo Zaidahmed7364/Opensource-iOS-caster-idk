@@ -40,6 +40,8 @@ the browser way.
 - **The phone asks before a new PC may use the camera.** In AnyCam, any device
   on the same Wi-Fi can turn the camera on while the app is open.
 - **Screen sharing over USB**, with the sound of apps and the microphone.
+- **One PC at a time.** While your PC uses the phone, others on the network cannot
+  push it out or make the phone ask again.
 - **An updater for the Windows app**, and a notice on the phone about new versions.
 - **A button on the phone to switch between front and back cameras.**
 
@@ -50,8 +52,11 @@ Video is not encrypted, over Wi-Fi or in the browser. Use a network you trust.
 Tested:
 
 - GitHub builds the iPhone app, the Windows app and the webcam driver.
-- The browser viewer: 11 automated tests, and in Chromium with test pictures.
-- The Windows app's 29 automated tests pass.
+- The browser viewer: 17 automated tests, and in Chromium with test pictures.
+- The Windows app's 39 automated tests pass, and its screen window can be captured
+  the way OBS does it.
+- Who may connect: several computers at once, and broken input, against the iPhone
+  app's network code on a Mac and the whole app in the iPhone Simulator.
 - Streaming over Wi-Fi from an iPhone 13 Pro Max on iOS 27, installed with
   Sideloadly.
 - Screen sharing over USB from the same iPhone, at 888×1920.

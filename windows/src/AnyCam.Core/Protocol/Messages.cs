@@ -39,6 +39,24 @@ public sealed class CameraCaps
     public List<string> Codecs { get; set; } = [];
     public bool Audio { get; set; }
     public bool Photo { get; set; }
+
+    /// <summary>Replaces what is missing and drops what makes no sense, so the window can rely on every list.</summary>
+    public CameraCaps Clean()
+    {
+        Codecs = [.. (Codecs ?? []).Where(c => c is not null)];
+        Cameras = [.. (Cameras ?? []).Where(c => c is not null)];
+        foreach (var camera in Cameras)
+        {
+            camera.Id ??= "";
+            camera.Name ??= "";
+            camera.Position ??= "";
+            camera.Lens ??= "";
+            camera.Formats = [.. (camera.Formats ?? []).Where(f => f is { Width: > 0, Height: > 0, MaxFps: >= 24 })];
+            camera.ZoomSwitchOver ??= [];
+            camera.Stabilization = [.. (camera.Stabilization ?? []).Where(s => s is not null)];
+        }
+        return this;
+    }
 }
 
 public sealed class CameraInfo

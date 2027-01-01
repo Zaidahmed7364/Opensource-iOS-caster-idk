@@ -48,14 +48,19 @@ extension Dictionary where Key == String, Value == Any {
     func string(_ key: String) -> String? { self[key] as? String }
 
     func double(_ key: String) -> Double? {
-        if let number = self[key] as? NSNumber { return number.doubleValue }
-        if let text = self[key] as? String { return Double(text) }
-        return nil
+        let value: Double?
+        if let number = self[key] as? NSNumber {
+            value = number.doubleValue
+        } else {
+            value = (self[key] as? String).flatMap(Double.init)
+        }
+        // "nan" is a valid Double, but the camera crashes on it.
+        return value.flatMap { $0.isFinite ? $0 : nil }
     }
 
     func int(_ key: String) -> Int? {
-        guard let value = double(key), value.isFinite else { return nil }
-        return Int(value.rounded())
+        // Int(_:) crashes on numbers that don't fit.
+        double(key).flatMap { Int(exactly: $0.rounded()) }
     }
 
     func bool(_ key: String) -> Bool? {

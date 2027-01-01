@@ -90,8 +90,14 @@ public sealed class CameraConnection : IAsyncDisposable
                 var buffer = ArrayPool<byte>.Shared.Rent(Math.Max(packetHeader.Length, 1));
                 try
                 {
-                    if (packetHeader.Length > 0)
-                        await _stream.ReadExactlyAsync(buffer.AsMemory(0, packetHeader.Length), token).ConfigureAwait(false);
+                    for (var received = 0; received < packetHeader.Length;)
+                    {
+                        var count = await _stream.ReadAsync(buffer.AsMemory(received, packetHeader.Length - received), token).ConfigureAwait(false);
+                        if (count == 0)
+                            throw new EndOfStreamException();
+                        received += count;
+                        LastReceiveUtc = DateTime.UtcNow; // a photo can take many seconds on slow Wi‑Fi
+                    }
                 }
                 catch
                 {

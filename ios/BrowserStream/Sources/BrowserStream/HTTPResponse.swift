@@ -43,8 +43,9 @@ public enum HTTPResponse {
     public static let noFrame = text(
         status: "503 Service Unavailable", "The camera is not producing pictures right now.")
     public static let badRequest = text(status: "400 Bad Request", "Bad request.")
-    public static let tooManyConnections = text(
-        status: "503 Service Unavailable", "Too many connections.")
+    public static let tooManyWrongCodes = text(
+        status: "429 Too Many Requests", "Too many wrong codes. Try again later.",
+        extraHeaders: ["Retry-After: 60"])
 }
 
 /// Framing for the multipart/x-mixed-replace video stream.

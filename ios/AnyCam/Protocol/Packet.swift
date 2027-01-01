@@ -9,6 +9,8 @@ enum ProtocolConstants {
     static let serviceType = "_anycam._tcp"
     static let headerSize = 16
     static let maxPayload = 64 * 1024 * 1024
+    /// What a PC sends is small. More would only let a stranger fill the phone's memory.
+    static let maxControlPayload = 64 * 1024
 }
 
 enum PacketType: UInt8 {

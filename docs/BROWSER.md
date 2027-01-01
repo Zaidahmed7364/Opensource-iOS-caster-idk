@@ -29,9 +29,10 @@ get past browser caches and `obs` to show the picture alone.
 |---|---|
 | 400 | Not a valid HTTP request. |
 | 403 | Wrong or missing code. Sent after a delay of 1 second. |
+| 429 | Too many wrong codes. Try again after a minute. |
 | 404 | Unknown address. |
 | 405 | Not `GET`. |
-| 503 | No picture available, or too many connections. |
+| 503 | No picture available. |
 
 ## Video
 
@@ -83,9 +84,11 @@ can appear at any time, so ignore unknown ones.
 ## Security
 
 - Every address that shows anything about the camera needs the code.
-- To make guessing slow, a server delays each refusal by 1 second and allows at
-  most 12 connections at once. That is about 12 guesses per second for a
-  million codes.
+- Guessing a code is limited. Each refusal is delayed by 1 second. After 5 wrong codes an address must wait a
+  minute for every further try, and all addresses together get 100 wrong codes an hour. Addresses that gave the
+  right code before are not affected by what others do. A new code starts the count again.
+- One address can hold 8 connections. Addresses that never gave the right code share 12. Connections over the
+  limit are closed without an answer.
 - Traffic, including the code, is plain HTTP. Someone who can record traffic on
   the same network can watch. Use a network you trust.
 - The iPhone server refuses cellular connections.

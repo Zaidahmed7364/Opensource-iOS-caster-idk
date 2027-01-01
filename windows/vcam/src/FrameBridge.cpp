@@ -159,15 +159,19 @@ namespace anycam
             if (seqBefore & 1)
                 continue; // being written right now; the producer will pick another slot next time
 
+            // Any program of a logged-in user can write here, so read the stride once and never trust it
+            // to stay inside the slot.
+            const uint32_t stride = *const_cast<const volatile uint32_t*>(&info.stride);
+            const uint64_t rows = format == PixelFormat_BGRA ? height : uint64_t(height) + height / 2;
             if (info.width != width || info.height != height || info.format != static_cast<uint32_t>(format) ||
-                info.stride < (format == PixelFormat_BGRA ? width * 4 : width) || info.dataSize > kSlotSize)
+                stride < (format == PixelFormat_BGRA ? width * 4 : width) || uint64_t(stride) * rows > kSlotSize)
             {
                 InterlockedExchange(reinterpret_cast<volatile LONG*>(&_header->readingSlot), -1);
                 return false;
             }
 
             const uint64_t number = info.frameNumber;
-            CopyFrame(SlotData(_header, slot), info.stride, destination, destinationPitch, width, height, format);
+            CopyFrame(SlotData(_header, slot), stride, destination, destinationPitch, width, height, format);
 
             MemoryBarrier();
             const int64_t seqAfter = InterlockedCompareExchange64(const_cast<volatile LONG64*>(&info.seq), 0, 0);

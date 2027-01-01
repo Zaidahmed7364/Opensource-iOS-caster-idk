@@ -7,10 +7,25 @@ import Network
 final class HostConnection: @unchecked Sendable {
     let connection: NWConnection
     let queue: DispatchQueue
-    let id = UUID()
+
+    enum Access {
+        /// May control the camera.
+        case open
+        /// The user is being asked. Only pings are answered; other messages wait.
+        case held
+        /// Turned away, and about to be closed.
+        case closing
+    }
+
+    private(set) var access = Access.open
+    private var heldMessages: [JSON] = []
+    private var heldSince = Date()
+    private var heldCount = 0
 
     /// A control message arrived (network queue).
     var onControl: ((JSON) -> Void)?
+    /// The PC told its name while the user is being asked (network queue).
+    var onName: ((String) -> Void)?
     /// The connection ended (network queue). Called once.
     var onClose: (() -> Void)?
     /// Flow control asks the encoder for an IDR frame (network queue).
@@ -51,11 +66,56 @@ final class HostConnection: @unchecked Sendable {
     }
 
     var remoteDescription: String {
-        if case let .hostPort(host, _) = connection.endpoint {
-            // An IPv4 or IPv6 address can end in "%en0", the interface it came in on.
-            return "\(host)".split(separator: "%").first.map(String.init) ?? "\(host)"
+        connection.remoteAddress
+    }
+
+    // MARK: Access (network queue)
+
+    /// Call before `start`.
+    func hold() {
+        access = .held
+        heldSince = Date()
+    }
+
+    /// Lets the PC in, and hands over what it said in the meantime.
+    func admit() {
+        guard access == .held else { return }
+        access = .open
+        let messages = heldMessages
+        heldMessages = []
+        messages.forEach { onControl?($0) }
+    }
+
+    /// Tells the PC why, then closes. Waits a little in between: closing while the PC
+    /// still sends would make its computer throw the reason away.
+    func turnAway(code: String, message: String) {
+        access = .closing
+        heldMessages = []
+        sendControl(["t": "event", "level": "error", "code": code, "message": message])
+        queue.asyncAfter(deadline: .now() + 0.5) {
+            self.closeOnQueue()
         }
-        return "\(connection.endpoint)"
+    }
+
+    private func hold(_ message: JSON) {
+        // A PC pings once a second. Much more than that is an attempt to keep the phone busy.
+        heldCount += 1
+        guard Double(heldCount) < 50 + 5 * Date().timeIntervalSince(heldSince) else {
+            closeOnQueue()
+            return
+        }
+        if message.messageType == "ping" {
+            var pong = message
+            pong["t"] = "pong"
+            sendControl(pong)
+            return
+        }
+        if message.messageType == "hello", let name = message.string("name") {
+            onName?(String(name.prefix(40)))
+        }
+        if heldMessages.count < 50 {
+            heldMessages.append(message)
+        }
     }
 
     func start() {
@@ -86,8 +146,8 @@ final class HostConnection: @unchecked Sendable {
     }
 
     func close() {
-        queue.async { [weak self] in
-            self?.closeOnQueue()
+        queue.async {
+            self.closeOnQueue()
         }
     }
 
@@ -100,6 +160,7 @@ final class HostConnection: @unchecked Sendable {
         onClose?()
         onClose = nil
         onControl = nil
+        onName = nil
     }
 
     // MARK: Receiving
@@ -115,7 +176,7 @@ final class HostConnection: @unchecked Sendable {
             }
             self.lastReceive = Date()
             let length = Int(header.length)
-            if length > ProtocolConstants.maxPayload {
+            if length > ProtocolConstants.maxControlPayload {
                 self.closeOnQueue()
             } else if length == 0 {
                 self.handle(header, Data())
@@ -142,7 +203,11 @@ final class HostConnection: @unchecked Sendable {
     private func handle(_ header: PacketHeader, _ payload: Data) {
         // The host only sends control messages.
         guard header.type == PacketType.control.rawValue, let message = JSONMessage.decode(payload) else { return }
-        onControl?(message)
+        switch access {
+        case .open: onControl?(message)
+        case .held: hold(message)
+        case .closing: break
+        }
     }
 
     // MARK: Sending
@@ -219,5 +284,13 @@ final class HostConnection: @unchecked Sendable {
                 self.closeOnQueue()
             }
         })
+    }
+}
+
+extension NWConnection {
+    /// The other side's IP address, without the interface it came in on ("%en0").
+    var remoteAddress: String {
+        guard case let .hostPort(host, _) = endpoint else { return "\(endpoint)" }
+        return "\(host)".split(separator: "%").first.map(String.init) ?? "\(host)"
     }
 }
