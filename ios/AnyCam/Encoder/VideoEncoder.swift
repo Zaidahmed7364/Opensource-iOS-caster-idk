@@ -18,6 +18,8 @@ final class VideoEncoder {
     var onEncoded: ((Data, Bool, Int64) -> Void)?
 
     private(set) var config: Config
+    /// Luma range of the bitstream, known once the first frame is out. Read it in `onEncoded`.
+    private(set) var isFullRange = false
     private var session: VTCompressionSession?
     private let lock = NSLock()
     private var forceKeyframe = true
@@ -152,6 +154,7 @@ final class VideoEncoder {
         var output = Data()
         var nalLengthSize = 4
         if let format = CMSampleBufferGetFormatDescription(sampleBuffer) {
+            isFullRange = CMFormatDescriptionGetExtension(format, extensionKey: kCMFormatDescriptionExtension_FullRangeVideo) as? Bool ?? false
             let (parameterSets, headerLength) = Self.parameterSets(format)
             if headerLength > 0 {
                 nalLengthSize = headerLength

@@ -29,6 +29,7 @@ targets:
       - path: AnyCam
     dependencies:
       - package: BrowserStream
+      - target: AnyCamScreen
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.zaidahmed7364.anycam
@@ -58,6 +59,32 @@ targets:
         NSBonjourServices:
           - _anycam._tcp
         ITSAppUsesNonExemptEncryption: false
+
+  # Runs while the user shares the screen, also when the app itself is closed.
+  # iOS ends it above 50 MB of memory, so it only takes the few files it needs.
+  AnyCamScreen:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ScreenShare
+      - path: AnyCam/Protocol
+      - path: AnyCam/Encoder
+      - path: AnyCam/Network/HostConnection.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.zaidahmed7364.anycam.screen
+        PRODUCT_NAME: AnyCamScreen
+        GENERATE_INFOPLIST_FILE: NO
+    info:
+      path: ScreenShare/Info.plist
+      properties:
+        CFBundleDisplayName: AnyCam Screen
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.broadcast-services-upload
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).SampleHandler
+          RPBroadcastProcessMode: RPBroadcastProcessModeSampleBuffer
 
 schemes:
   AnyCam:

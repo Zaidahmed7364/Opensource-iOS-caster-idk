@@ -21,6 +21,9 @@ jobs:
       - name: Test the browser viewer code
         run: swift test --package-path ios/BrowserStream
 
+      - name: Test the screen sharing code
+        run: swift test --package-path ios
+
       - name: Install XcodeGen
         run: brew install xcodegen
 
@@ -45,6 +48,7 @@ jobs:
         run: |
           mkdir -p Payload
           cp -R ios/build/Build/Products/Release-iphoneos/AnyCam.app Payload/
+          plutil -p Payload/AnyCam.app/PlugIns/AnyCamScreen.appex/Info.plist | grep -A4 NSExtension
           zip -qry AnyCam-unsigned.ipa Payload
 
       - uses: actions/upload-artifact@v6

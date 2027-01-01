@@ -4,6 +4,8 @@ import Foundation
 enum ProtocolConstants {
     static let version = 1
     static let port: UInt16 = 47200
+    /// Screen sharing has its own port, because it runs in an extension next to the app.
+    static let screenPort: UInt16 = 47201
     static let serviceType = "_anycam._tcp"
     static let headerSize = 16
     static let maxPayload = 64 * 1024 * 1024
@@ -19,6 +21,10 @@ enum PacketType: UInt8 {
 enum VideoFlags {
     static let keyframe: UInt8 = 0x01
     static let parameterSets: UInt8 = 0x02
+}
+
+enum AudioFlags {
+    static let microphone: UInt8 = 0x01
 }
 
 /// The 16-byte little-endian header in front of every payload.

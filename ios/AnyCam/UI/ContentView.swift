@@ -12,6 +12,7 @@ struct ContentView: View {
                 header
                 content
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                ScreenShareCard()
                 BrowserCard()
                 footer
             }
