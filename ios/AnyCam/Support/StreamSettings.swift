@@ -16,14 +16,14 @@ struct StreamSettings: Equatable {
     /// Applies the fields present in a `configure` message.
     mutating func merge(_ message: JSON) {
         if let camera = message.string("camera"), !camera.isEmpty { cameraId = camera }
-        if let value = message.int("width"), value > 0 { width = value }
-        if let value = message.int("height"), value > 0 { height = value }
+        if let value = message.int("width"), value > 0 { width = min(value, 16384) }
+        if let value = message.int("height"), value > 0 { height = min(value, 16384) }
         if let value = message.int("fps"), value > 0 { fps = min(value, 240) }
         if let value = message.string("codec"), value == "h264" || value == "hevc" { codec = value }
         if let value = message.int("bitrate"), value > 0 { bitrate = min(max(value, 500_000), 150_000_000) }
         if let value = message.string("orientation"), ["auto", "landscape", "portrait"].contains(value) { orientation = value }
         if let value = message.bool("audio") { audio = value }
-        if let value = message.double("keyframeInterval"), value > 0 { keyframeInterval = min(value, 10) }
+        if let value = message.double("keyframeInterval"), value > 0 { keyframeInterval = min(max(value, 0.1), 10) }
     }
 
     /// True when the change needs a new capture configuration (not just encoder parameters).

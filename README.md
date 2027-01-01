@@ -34,6 +34,8 @@ the browser way.
   ([how it works](docs/BROWSER.md)).
 - **The phone asks before a new PC may use the camera.** In AnyCam, any device
   on the same Wi-Fi can turn the camera on while the app is open.
+- **One PC at a time.** While your PC uses the phone, others on the network cannot
+  push it out or make the phone ask again.
 - **A button on the phone to switch between front and back cameras.**
 
 Video is not encrypted, over Wi-Fi or in the browser. Use a network you trust.

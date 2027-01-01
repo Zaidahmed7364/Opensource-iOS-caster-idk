@@ -25,6 +25,9 @@ public sealed class MdnsBrowser : IDisposable
     private static readonly IPEndPoint MulticastEndpoint = new(IPAddress.Parse("224.0.0.251"), 5353);
     private static readonly string ServiceName = ProtocolConstants.ServiceType + ".local";
 
+    /// <summary>More phones than this are ignored: anyone on the network can announce made-up ones.</summary>
+    internal const int MaxCameras = 64;
+
     private readonly object _lock = new();
     private readonly Dictionary<string, DiscoveredCamera> _cameras = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<UdpClient> _sockets = [];
@@ -159,15 +162,20 @@ public sealed class MdnsBrowser : IDisposable
                 continue; // ICMP port unreachable etc.
             }
 
-            try
-            {
-                foreach (var camera in ParseResponse(result.Buffer, result.RemoteEndPoint.Address))
-                    Add(camera);
-            }
-            catch
-            {
-                // Malformed packet: ignore.
-            }
+            Handle(result.Buffer, result.RemoteEndPoint.Address);
+        }
+    }
+
+    internal void Handle(byte[] packet, IPAddress source)
+    {
+        try
+        {
+            foreach (var camera in ParseResponse(packet, source))
+                Add(camera);
+        }
+        catch
+        {
+            // Malformed packet: ignore.
         }
     }
 
@@ -176,7 +184,10 @@ public sealed class MdnsBrowser : IDisposable
         bool changed;
         lock (_lock)
         {
-            changed = !_cameras.TryGetValue(camera.InstanceName, out var existing) ||
+            var known = _cameras.TryGetValue(camera.InstanceName, out var existing);
+            if (!known && _cameras.Count >= MaxCameras)
+                return;
+            changed = !known || existing is null ||
                       !existing.Address.Equals(camera.Address) || existing.Port != camera.Port ||
                       existing.DisplayName != camera.DisplayName;
             _cameras[camera.InstanceName] = camera;

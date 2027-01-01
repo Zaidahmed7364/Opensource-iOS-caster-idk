@@ -11,7 +11,7 @@ It is deliberately small so that other senders (Android, a test emulator, …) c
 | Port | `47200` (default) |
 | Discovery | Bonjour / mDNS service type `_anycam._tcp` (TXT keys below) |
 | USB (iPhone) | The host tunnels the same TCP port through Apple's `usbmuxd` (Apple Mobile Device Service on Windows, `127.0.0.1:27015`). Nothing changes on the camera side. |
-| Connections | One active host at a time. A new connection replaces the previous one. |
+| Connections | One active host at a time. See [Who may connect](#who-may-connect). |
 | Byte order | Little-endian for every integer in headers. |
 
 Bonjour TXT record keys: `v` (protocol version, `1`), `id` (stable camera id), `name` (user-visible device name), `model` (e.g. `iPhone16,1`), `app` (app version).
@@ -30,7 +30,8 @@ Every message is a 16-byte header followed by `length` bytes of payload.
 | 4 | 4 | `length` | payload length in bytes (u32) |
 | 8 | 8 | `timestamp` | i64, microseconds on the sender's monotonic clock (media packets); 0 otherwise |
 
-Receivers must reject a payload larger than 64 MiB and close the connection.
+Receivers must reject a payload larger than 64 MiB and close the connection. A camera only gets small control
+messages, and should close the connection at more than 64 KiB.
 
 ### Packet types
 
@@ -71,9 +72,25 @@ host                                camera
 * The camera may wait for its user before accepting a new host. Until then it sends only `hello` and `pong`, and keeps
   the host's messages to act on later. If the user refuses, it closes the connection. The iPhone app does this for each
   new network address, and not over USB. Hosts must therefore not treat missing `caps` or video as an error.
+* A camera that turns a host away sends an `event` with the code `busy` or `refused` instead of `caps`, and closes.
+  After `refused` the host must not try again by itself. After `busy` it should wait about 10 s.
 * If the major protocol version differs, the side that notices sends an `event` with `level: "error"` and closes.
 * Either side treats 5 s of silence (no packet at all) as a dead connection.
 * When the host disconnects, the camera stops capturing after a short grace period (≈ 3 s) to save battery.
+
+### Who may connect
+
+Anyone on the same network can reach the port, so the camera decides:
+
+| The new host | What the camera does |
+|---|---|
+| Comes over USB | Uses it, and closes the previous connection |
+| Was refused before | Turns it away with `refused` |
+| Has the address of the active host | Uses it, and closes the previous connection |
+| Comes while another host is active | Turns it away with `busy`, without asking the user |
+| Was allowed before | Uses it |
+| Comes while the user is asked about another | Turns it away with `busy`. The question must not change under the user's finger |
+| Anything else | Asks the user |
 
 ## Control messages
 
