@@ -17,6 +17,10 @@ final class VideoEncoder {
     /// Encoded access unit (Annex-B), keyframe flag, presentation time in µs. Called on a VideoToolbox thread.
     var onEncoded: ((Data, Bool, Int64) -> Void)?
 
+    /// A picture couldn't be encoded. iOS can take the encoder away, for example when the app goes to the
+    /// background; it then needs a new one. Called on any thread.
+    var onFailure: ((OSStatus) -> Void)?
+
     private(set) var config: Config
     /// Luma range of the bitstream, known once the first frame is out. Read it in `onEncoded`.
     private(set) var isFullRange = false
@@ -125,7 +129,7 @@ final class VideoEncoder {
             ? [kVTEncodeFrameOptionKey_ForceKeyFrame: true] as CFDictionary
             : nil
 
-        _ = VTCompressionSessionEncodeFrame(
+        let submitted = VTCompressionSessionEncodeFrame(
             session,
             imageBuffer: imageBuffer,
             presentationTimeStamp: presentationTime,
@@ -133,8 +137,16 @@ final class VideoEncoder {
             frameProperties: properties,
             infoFlagsOut: nil
         ) { [weak self] status, _, sampleBuffer in
-            guard status == noErr, let sampleBuffer, let self else { return }
+            guard let self else { return }
+            guard status == noErr else {
+                self.onFailure?(status)
+                return
+            }
+            guard let sampleBuffer else { return } // dropped to keep the bitrate
             self.deliver(sampleBuffer)
+        }
+        if submitted != noErr {
+            onFailure?(submitted)
         }
     }
 
