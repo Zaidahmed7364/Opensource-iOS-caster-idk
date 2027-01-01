@@ -98,4 +98,6 @@ jobs:
           xcrun simctl bootstatus "$phone" -b
           xcrun simctl install "$phone" ios/build/Build/Products/Debug-iphonesimulator/AnyCam.app
           xcrun simctl launch "$phone" io.github.zaidahmed7364.anycam
-          python3 ios/ConnectionTests/app_in_simulator.py
+          python3 ios/ConnectionTests/app_in_simulator.py || {
+            # Shows what each thread of the app was doing.
+            sample "$(pgrep -f AnyCam.app/AnyCam | head -1)" 2 -mayDie 2>/dev/null | head -250; exit 1; }

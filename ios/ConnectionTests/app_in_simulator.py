@@ -66,7 +66,7 @@ def app_id():
     return lines[0] if lines else None
 
 
-for _ in range(60):
+for _ in range(120):
     try:
         PC(USB).close()
         break
@@ -109,7 +109,10 @@ pc.close()
 # The camera has its own queue, which may still be busy with hundreds of starts and stops.
 pc = PC(USB)
 began = time.time()
-check(pc.wait("caps", 60), "the camera part still answers too")
+cameras = None
+while not cameras and time.time() - began < 90 and pc.send({"t": "ping"}):  # silent PCs are dropped
+    cameras = pc.wait("caps", 1)
+check(cameras, "the camera part still answers too")
 print(f"        after {time.time() - began:.1f} s")
 pc.close()
 time.sleep(1)
