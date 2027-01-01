@@ -24,6 +24,9 @@ and still uses that name inside the apps. A name of its own is not chosen yet.
 You need an iPhone with iOS 17 or later, and a Windows PC. You do not need a
 Mac: GitHub builds the iPhone app. Follow **[docs/SETUP.md](docs/SETUP.md)**.
 
+**AnyCam Updater** keeps the Windows app up to date. The iPhone app tells you when
+there is a new version.
+
 With a free Apple Account the iPhone app has to be renewed every 7 days, which
 Sideloadly can do for you. The webcam part needs Windows 11. On Windows 10 use
 the browser way.
@@ -34,6 +37,7 @@ the browser way.
   ([how it works](docs/BROWSER.md)).
 - **The phone asks before a new PC may use the camera.** In AnyCam, any device
   on the same Wi-Fi can turn the camera on while the app is open.
+- **An updater for the Windows app**, and a notice on the phone about new versions.
 - **A button on the phone to switch between front and back cameras.**
 
 Video is not encrypted, over Wi-Fi or in the browser. Use a network you trust.
@@ -61,8 +65,12 @@ Tested:
 | `ios/AnyCam` | iPhone app |
 | `ios/BrowserStream` | Browser viewing, the parts without Apple SDKs |
 | `windows` | PC app, webcam driver and a simulated phone |
+| `.github/workflows/release.yml` | Publishes both apps after every change on the main branch |
 | `docs/PROTOCOL.md` | How phone and PC talk. An Android app should follow it |
 | `docs/BROWSER.md` | How browser viewing works |
+
+Forks publish their own releases, and their updater looks only at the fork. A pull
+request is built and tested but never published.
 
 To work on the viewer page without a phone, serve a folder of JPEG files:
 

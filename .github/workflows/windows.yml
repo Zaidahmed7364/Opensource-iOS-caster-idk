@@ -2,11 +2,22 @@ name: Windows
 
 on:
   push:
+    # release.yml builds these.
+    branches-ignore: [main, claude/project-thread-od2awi]
   pull_request:
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      build:
+        description: Number of the release. 0 for builds that are not released.
+        type: string
+        default: '0'
 
 permissions:
   contents: read
+
+env:
+  BUILD: ${{ inputs.build || '0' }}
 
 jobs:
   build:
@@ -29,14 +40,36 @@ jobs:
       - name: Unit tests
         run: dotnet test windows/src/AnyCam.Tests/AnyCam.Tests.csproj -c Release --nologo
 
+      - name: Updater unit tests
+        run: dotnet test windows/src/AnyCam.Updater.Tests/AnyCam.Updater.Tests.csproj -c Release --nologo
+
+      - name: Run the updater against a stand-in for GitHub
+        shell: powershell
+        run: windows/scripts/test-updater.ps1
+
       - name: Publish AnyCam Desktop
         shell: pwsh
         run: |
           dotnet publish windows/src/AnyCam.Desktop/AnyCam.Desktop.csproj -c Release -r win-x64 --self-contained true `
+            -p:Version=0.1.$env:BUILD `
             -p:VCamBuildDir="${{ github.workspace }}/windows/vcam/build/Release/" -o out/AnyCam
           dotnet publish windows/src/AnyCam.Emulator/AnyCam.Emulator.csproj -c Release -r win-x64 --self-contained false -o out/AnyCam/Tools
           Copy-Item docs/SETUP.md out/AnyCam/SETUP.md
+          dotnet publish windows/src/AnyCam.Updater/AnyCam.Updater.csproj -c Release -p:Version=0.1.$env:BUILD `
+            -p:UpdateRepository="$env:GITHUB_REPOSITORY" -o out/updater
+          Copy-Item "out/updater/AnyCam Updater.exe" out/AnyCam/
+          # Lets the updater see when the installed webcam driver is older than this one.
+          git rev-parse HEAD:windows/vcam | Set-Content out/AnyCam/VirtualCamera/driver-version.txt
+          # Which build this is, and which files belong to it.
+          $root = (Resolve-Path out/AnyCam).Path
+          $files = @(Get-ChildItem $root -Recurse -File | ForEach-Object { $_.FullName.Substring($root.Length + 1).Replace('\', '/') }) + 'build.json'
+          @{ build = [int]$env:BUILD; commit = $env:GITHUB_SHA; files = $files } | ConvertTo-Json | Set-Content out/AnyCam/build.json
           Compress-Archive -Path out/AnyCam/* -DestinationPath AnyCam-Windows-x64.zip
+
+      - name: Check that the updater accepts the package
+        env:
+          ANYCAM_PACKAGE: ${{ github.workspace }}/AnyCam-Windows-x64.zip
+        run: dotnet test windows/src/AnyCam.Updater.Tests/AnyCam.Updater.Tests.csproj -c Release --no-build -f net48 --nologo --filter PublishedPackage
 
       - uses: actions/upload-artifact@v6
         with:

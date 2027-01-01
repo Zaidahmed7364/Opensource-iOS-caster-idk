@@ -3,4 +3,6 @@
   <Project Path="AnyCam.Desktop/AnyCam.Desktop.csproj" />
   <Project Path="AnyCam.Emulator/AnyCam.Emulator.csproj" />
   <Project Path="AnyCam.Tests/AnyCam.Tests.csproj" />
+  <Project Path="AnyCam.Updater/AnyCam.Updater.csproj" />
+  <Project Path="AnyCam.Updater.Tests/AnyCam.Updater.Tests.csproj" />
 </Solution>
