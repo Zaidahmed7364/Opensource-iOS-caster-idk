@@ -24,6 +24,7 @@ jobs:
       # Extra addresses play other computers on the same Wi-Fi.
       - name: Test who may connect to the phone
         run: |
+          set -o pipefail
           for n in 1 2 3 4; do sudo ifconfig lo0 alias 10.77.0.$n; done
           swift test --package-path ios/ConnectionTests 2>&1 | tee tests.log
           ! grep -q "skipped" tests.log

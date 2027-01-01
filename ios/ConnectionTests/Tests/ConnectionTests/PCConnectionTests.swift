@@ -93,6 +93,7 @@ final class PCConnectionTests: XCTestCase {
             let stranger = try Client(from: Address.stranger, port: port)
             stranger.send(["t": "start"])
         }
+        sleep(1) // during a flood, connections are closed without giving a reason
         let stranger = try Client(from: Address.another, port: port)
         XCTAssertEqual(stranger.message("event")?.string("code"), "busy")
         XCTAssertTrue(stranger.isClosed(within: 2))
