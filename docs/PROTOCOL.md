@@ -241,7 +241,8 @@ A phone that shares its screen uses the same framing, with these differences:
 - It sends two sounds. An `audio` message has `"source":"app"` (stereo) or `"source":"mic"` (mono). `AUDIO` packets
   with flag `0x01` are the microphone, the others are the sound of apps. Each is announced before its first packet, and
   the microphone only comes if the user turned it on.
-- Pictures are not turned. `video` has a `rotation` field: the degrees (0, 90, 180, 270) to turn the picture clockwise
+- Pictures are not turned upright, and ones taller than 2304 pixels are sent lying down, because Windows can't decode
+  taller H.264. `video` has a `rotation` field: the degrees (0, 90, 180, 270) to turn the picture clockwise
   for display. `{"t":"rotation","rotation":270}` announces a new value while the bitstream goes on.
 - `range` in `video` can be `"full"`.
 - While nothing moves on the screen, the phone repeats the last picture a few times per second.

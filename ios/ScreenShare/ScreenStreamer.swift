@@ -4,11 +4,12 @@ import ImageIO
 import Network
 
 /// Sends the screen, the sound of apps and the microphone to one PC, as described in docs/PROTOCOL.md.
-/// Needs nothing from ReplayKit, so it can be tested on a Mac.
+/// Doesn't know where pictures and sound come from, so it can be tested on a Mac.
 /// Everything runs on `queue`.
 final class ScreenStreamer {
     private static let fps = 60
-    private static let bitrate = 16_000_000
+    /// The tallest picture a PC can decode. Taller ones are sent lying down.
+    private static let maxHeight = 2304
 
     private let port: UInt16
     private let hello: JSON
@@ -21,6 +22,7 @@ final class ScreenStreamer {
     private var streaming = false
 
     private var encoder: VideoEncoder?
+    private let turner = PictureTurner()
     private var rotation = 0
     private var lastPicture: CVPixelBuffer?
     private var lastTime = CMTime.invalid
@@ -100,7 +102,6 @@ final class ScreenStreamer {
         }
         host.onKeyframeNeeded = { [weak self] in self?.encoder?.requestKeyframe() }
         host.onBitrateChange = { [weak self] bitrate in self?.encoder?.setBitrate(bitrate) }
-        host.setTargetBitrate(Self.bitrate)
         host.start()
         host.sendControl(hello)
     }
@@ -143,7 +144,8 @@ final class ScreenStreamer {
         // Waiting here holds iOS back instead of piling up large pictures.
         queue.sync {
             lastPicture = picture
-            let rotation = Self.clockwiseDegrees(orientation)
+            let turned = CVPixelBufferGetHeight(picture) > Self.maxHeight
+            let rotation = (Self.clockwiseDegrees(orientation) + (turned ? 270 : 0)) % 360
             if rotation != self.rotation {
                 self.rotation = rotation
                 if encoder != nil {
@@ -178,8 +180,13 @@ final class ScreenStreamer {
         repeatTimer = timer
     }
 
-    private func encode(_ picture: CVPixelBuffer, at time: CMTime) {
+    private func encode(_ original: CVPixelBuffer, at time: CMTime) {
         guard streaming, let host else { return }
+        var picture = original
+        if CVPixelBufferGetHeight(original) > Self.maxHeight {
+            guard let turned = turner.turn(original) else { return }
+            picture = turned
+        }
         let width = Int32(CVPixelBufferGetWidth(picture) & ~1)
         let height = Int32(CVPixelBufferGetHeight(picture) & ~1)
         if encoder == nil || encoder?.config.width != width || encoder?.config.height != height {
@@ -193,8 +200,15 @@ final class ScreenStreamer {
         encoder.encode(picture, presentationTime: time, duration: .invalid)
     }
 
+    /// Enough for games: about 20 Mb/s for what a broadcast extension gets, 40 Mb/s for a whole iPhone screen.
+    static func bitrate(width: Int, height: Int) -> Int {
+        min(50_000_000, max(8_000_000, width * height * fps * 19 / 100))
+    }
+
     private func makeEncoder(width: Int32, height: Int32, host: HostConnection) -> VideoEncoder? {
-        let config = VideoEncoder.Config(width: width, height: height, fps: Self.fps, bitrate: Self.bitrate,
+        let bitrate = Self.bitrate(width: Int(width), height: Int(height))
+        host.setTargetBitrate(bitrate)
+        let config = VideoEncoder.Config(width: width, height: height, fps: Self.fps, bitrate: bitrate,
                                          codec: "h264", keyframeInterval: 2)
         guard let encoder = VideoEncoder(config: config) else {
             host.sendControl(["t": "event", "level": "error", "code": "encoderError",
@@ -209,7 +223,7 @@ final class ScreenStreamer {
                     announced = true
                     host.sendControl([
                         "t": "video", "codec": encoder.codec, "width": Int(width), "height": Int(height),
-                        "fps": Self.fps, "bitrate": Self.bitrate, "rotation": self.rotation,
+                        "fps": Self.fps, "bitrate": bitrate, "rotation": self.rotation,
                         "colorSpace": "bt709", "range": encoder.isFullRange ? "full" : "video",
                     ])
                 }

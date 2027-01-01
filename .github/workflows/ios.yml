@@ -20,7 +20,7 @@ env:
 
 jobs:
   build:
-    runs-on: macos-26
+    runs-on: xcode-27 # the iOS 27 SDK, for ScreenCaptureKit
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
@@ -63,6 +63,7 @@ jobs:
         run: |
           mkdir -p Payload
           cp -R ios/build/Build/Products/Release-iphoneos/AnyCam.app Payload/
+          otool -L Payload/AnyCam.app/AnyCam | grep 'ScreenCaptureKit.*weak' # or it won't open before iOS 27
           plutil -p Payload/AnyCam.app/PlugIns/AnyCamScreen.appex/Info.plist | grep -A4 NSExtension
           zip -qry AnyCam-unsigned.ipa Payload
 

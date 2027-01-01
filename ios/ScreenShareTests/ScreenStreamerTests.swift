@@ -74,6 +74,40 @@ final class ScreenStreamerTests: XCTestCase {
         XCTAssertEqual(Self.peak(pcm), 5000)
     }
 
+    /// An iPhone 13 Pro Max screen is taller than Windows can decode.
+    func testSendsATallPictureLyingDown() async throws {
+        streamer.video(try Self.picture(width: 1284, height: 2778), orientation: 1)
+        let pc = try await PC(port: port)
+        pc.send(["t": "start"])
+        let video = try await pc.control("video")
+        XCTAssertEqual(video.int("width"), 2778)
+        XCTAssertEqual(video.int("height"), 1284)
+        XCTAssertEqual(video.int("rotation"), 270)
+        _ = try await pc.packet(.video)
+
+        streamer.video(try Self.picture(width: 1284, height: 2778), orientation: 6)
+        let rotation = try await pc.control("rotation")
+        XCTAssertEqual(rotation.int("rotation"), 0)
+    }
+
+    func testTurnsPicturesClockwise() throws {
+        let picture = try XCTUnwrap(CMSampleBufferGetImageBuffer(try Self.picture(width: 64, height: 128)))
+        CVPixelBufferLockBaseAddress(picture, [])
+        let source = CVPixelBufferGetBaseAddressOfPlane(picture, 0)!
+        let stride = CVPixelBufferGetBytesPerRowOfPlane(picture, 0)
+        for y in 0..<128 { memset(source + y * stride, y < 64 ? 200 : 50, 64) } // light top half
+        CVPixelBufferUnlockBaseAddress(picture, [])
+
+        let turned = try XCTUnwrap(PictureTurner().turn(picture))
+        XCTAssertEqual(CVPixelBufferGetWidth(turned), 128)
+        XCTAssertEqual(CVPixelBufferGetHeight(turned), 64)
+        CVPixelBufferLockBaseAddress(turned, .readOnly)
+        defer { CVPixelBufferUnlockBaseAddress(turned, .readOnly) }
+        let row = CVPixelBufferGetBaseAddressOfPlane(turned, 0)! + 32 * CVPixelBufferGetBytesPerRowOfPlane(turned, 0)
+        XCTAssertEqual(Int(row.load(fromByteOffset: 16, as: UInt8.self)), 50, accuracy: 3)
+        XCTAssertEqual(Int(row.load(fromByteOffset: 112, as: UInt8.self)), 200, accuracy: 3) // top is now right
+    }
+
     func testAPCCanConnectAgain() async throws {
         streamer.video(try Self.picture(width: 640, height: 360), orientation: 1)
         for _ in 0..<2 {

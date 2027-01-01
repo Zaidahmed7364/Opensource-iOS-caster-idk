@@ -94,19 +94,23 @@ Shows the whole iPhone in a PC window of its own, with the sound of games and ap
 
 1. Plug the iPhone in. In AnyCam on the PC, open the **Screen** tab and click **Open screen window**.
 2. In AnyCam on the iPhone, tap the button next to **Share the screen over USB**. Turn the **Microphone** on in that
-   sheet if you want to use it, then tap **Start Broadcast**. You can now leave AnyCam and open your game.
+   sheet if you want to use it, then start sharing. You can now leave AnyCam and open your game.
 3. To use the phone's microphone, also tick **Use the phone's microphone** on the PC. That box switches it at any time.
 
-To stop, tap the red recording mark at the top of the iPhone.
+To stop, tap the red recording mark at the top of the iPhone, or the button in AnyCam.
 
 In OBS (30.1 or newer):
 
-1. *Sources › + › Window Capture*. Window: **AnyCam Screen**. Capture method: **Windows 10 (1903 and up)**.
+1. *Sources › + › Window Capture*. Window: **AnyCam Screen**. If the picture is white or black, set *Capture method* to
+   **Windows 10 (1903 and up)**.
 2. Tick **Capture Audio (BETA)** in the same place. It carries the sound and the microphone.
 3. In *Settings › Audio*, set **Desktop Audio** to **Disabled**, or viewers hear everything twice.
 
 Good to know:
 
+- iOS 27 and newer share the screen at its full resolution. Older ones only give apps a picture about 890 pixels wide.
+- OBS gets as many pixels as the window has. Tick **Full resolution for OBS** in the **Screen** tab to make the window as
+  large as the phone's picture, even if it doesn't fit your monitor.
 - Other windows may cover the screen window, but a minimized window freezes in OBS.
 - The PC plays your own voice back to you. To avoid that, choose another output for the microphone in the **Screen**
   tab, such as a monitor without speakers. OBS still gets it. To have the voice as its own OBS source, choose

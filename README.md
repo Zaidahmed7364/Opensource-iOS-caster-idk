@@ -54,11 +54,11 @@ Tested:
 - The Windows app's 29 automated tests pass.
 - Streaming over Wi-Fi from an iPhone 13 Pro Max on iOS 27, installed with
   Sideloadly.
+- Screen sharing over USB from the same iPhone, at 888×1920.
 
 **Not tested:**
 
-- Screen sharing on a real iPhone. Both ends are tested separately with made-up
-  pictures and sound.
+- Full-resolution screen sharing (iOS 27) on a real iPhone.
 - USB with a real iPhone. Reconnecting after a replug is tested only against a
   stand-in for Apple's USB service.
 - Other iPhone models, and delay, heat and battery use.

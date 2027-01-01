@@ -30,7 +30,12 @@ targets:
     platform: iOS
     sources:
       - path: AnyCam
+      - path: ScreenShare/ScreenStreamer.swift
+      - path: ScreenShare/PictureTurner.swift
     dependencies:
+      # New in iOS 27; the app also runs on older ones.
+      - sdk: ScreenCaptureKit.framework
+        weak: true
       - package: BrowserStream
       - target: AnyCamScreen
     settings:
@@ -60,6 +65,10 @@ targets:
           - UIInterfaceOrientationLandscapeRight
         NSCameraUsageDescription: AnyCam sends your camera to AnyCam on your PC so you can use the iPhone as a webcam.
         NSMicrophoneUsageDescription: AnyCam can send your microphone to your PC together with the video.
+        NSScreenCaptureUsageDescription: AnyCam sends your screen to AnyCam on your PC over the USB cable when you start sharing.
+        UIBackgroundModes: # keep sharing the screen and microphone while another app is open
+          - screen-capture
+          - audio
         NSLocalNetworkUsageDescription: AnyCam uses your local network so AnyCam on your PC can find this iPhone and receive the video.
         NSBonjourServices:
           - _anycam._tcp
