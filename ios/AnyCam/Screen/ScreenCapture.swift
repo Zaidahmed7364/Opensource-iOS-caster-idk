@@ -1,4 +1,4 @@
-#if canImport(ScreenCaptureKit) // not in the Simulator
+#if canImport(ScreenCaptureKit) // needs Xcode 27, and isn't in the Simulator
 import AVFoundation
 import ScreenCaptureKit
 import UIKit

@@ -107,8 +107,8 @@ In OBS (30.1 or newer):
 
 Good to know:
 
-- iOS gives screen sharing a picture about 890 pixels wide. On iOS 27 and newer, **Try full resolution
-  (experimental)** under the button sends all pixels, but iOS may freeze it once you leave AnyCam.
+- iOS gives screen sharing a picture about 890 pixels wide. Builds made with Xcode 27 also have **Try full resolution
+  (experimental)** under the button on iOS 27. It sends all pixels, but iOS may freeze it once you leave AnyCam.
 - OBS gets as many pixels as the window has. Tick **Full resolution for OBS** in the **Screen** tab to make the window as
   large as the phone's picture, even if it doesn't fit your monitor. The capture method above then still gets all of it.
 - If sharing stops by itself, `%APPDATA%\AnyCam\screen.log` on the PC says why.
