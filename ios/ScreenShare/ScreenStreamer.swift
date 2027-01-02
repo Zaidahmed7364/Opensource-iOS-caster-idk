@@ -22,6 +22,7 @@ final class ScreenStreamer {
     private var streaming = false
 
     private var encoder: VideoEncoder?
+    private var reportedProblems: Set<String> = []
     private let turner = PictureTurner()
     private var rotation = 0
     private var lastPicture: CVPixelBuffer?
@@ -69,7 +70,11 @@ final class ScreenStreamer {
             return
         }
         listener.stateUpdateHandler = { [weak self, weak listener] state in
-            guard let self, case .failed = state, self.listener === listener else { return }
+            guard let self, self.listener === listener else { return }
+            switch state {
+            case .failed, .waiting: break // for example after iOS paused the app
+            default: return
+            }
             self.listener?.cancel()
             self.listener = nil
             self.listenAgainSoon()
@@ -133,6 +138,7 @@ final class ScreenStreamer {
         encoder = nil
         appAnnounced = false
         microphoneAnnounced = false
+        reportedProblems = []
     }
 
     // MARK: Picture
@@ -184,7 +190,10 @@ final class ScreenStreamer {
         guard streaming, let host else { return }
         var picture = original
         if CVPixelBufferGetHeight(original) > Self.maxHeight {
-            guard let turned = turner.turn(original) else { return }
+            guard let turned = turner.turn(original) else {
+                report("The iPhone couldn't turn its full-resolution picture.")
+                return
+            }
             picture = turned
         }
         let width = Int32(CVPixelBufferGetWidth(picture) & ~1)
@@ -195,9 +204,17 @@ final class ScreenStreamer {
             lastTime = .invalid
         }
         // The encoder needs times that only go up. A repeated picture can be newer than a late one.
-        guard let encoder, !lastTime.isValid || time > lastTime else { return }
-        lastTime = time
-        encoder.encode(picture, presentationTime: time, duration: .invalid)
+        // Late ones are moved, not dropped, in case the source's clock runs behind.
+        guard let encoder else { return }
+        let next = lastTime.isValid ? max(time, lastTime + CMTime(value: 1, timescale: 1000)) : time
+        lastTime = next
+        encoder.encode(picture, presentationTime: next, duration: .invalid)
+    }
+
+    /// Once per connection, because it can go wrong for every picture.
+    private func report(_ problem: String) {
+        guard reportedProblems.insert(problem).inserted else { return }
+        host?.sendControl(["t": "event", "level": "warning", "code": "encoderError", "message": problem])
     }
 
     /// Enough for games: about 20 Mb/s for what a broadcast extension gets, 40 Mb/s for a whole iPhone screen.
@@ -211,9 +228,16 @@ final class ScreenStreamer {
         let config = VideoEncoder.Config(width: width, height: height, fps: Self.fps, bitrate: bitrate,
                                          codec: "h264", keyframeInterval: 2)
         guard let encoder = VideoEncoder(config: config) else {
-            host.sendControl(["t": "event", "level": "error", "code": "encoderError",
-                              "message": "The iPhone couldn't encode its screen at \(width)×\(height)."])
+            report("The iPhone couldn't encode its screen at \(width)×\(height).")
             return nil
+        }
+        encoder.onFailure = { [weak self, weak encoder] status in
+            self?.queue.async {
+                guard let self, let encoder, self.encoder === encoder else { return }
+                self.report("The iPhone's video encoder stopped (\(status)) and was started again.")
+                encoder.invalidate()
+                self.encoder = nil // the next picture makes a new one
+            }
         }
         var announced = false
         encoder.onEncoded = { [weak self, weak encoder, weak host] data, keyframe, timestamp in

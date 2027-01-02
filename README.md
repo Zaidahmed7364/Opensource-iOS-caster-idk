@@ -63,7 +63,8 @@ Tested:
 
 **Not tested:**
 
-- Full-resolution screen sharing (iOS 27) on a real iPhone.
+- Full-resolution screen sharing (iOS 27, experimental). A first version froze on a
+  real iPhone once AnyCam was no longer on the screen.
 - USB with a real iPhone. Reconnecting after a replug is tested only against a
   stand-in for Apple's USB service.
 - Other iPhone models, and delay, heat and battery use.

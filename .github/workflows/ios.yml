@@ -5,6 +5,12 @@ on:
   # twice also sends two emails when it fails.
   pull_request:
   workflow_dispatch:
+    inputs:
+      mac:
+        description: macos-26 has an older Xcode, so the app gets no full-resolution screen sharing. For when GitHub has no other Mac free.
+        type: choice
+        options: [xcode-27, macos-26]
+        default: xcode-27
   workflow_call:
     inputs:
       build:
@@ -20,7 +26,7 @@ env:
 
 jobs:
   build:
-    runs-on: xcode-27 # the iOS 27 SDK, for ScreenCaptureKit
+    runs-on: ${{ inputs.mac || 'xcode-27' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
@@ -71,7 +77,10 @@ jobs:
         run: |
           mkdir -p Payload
           cp -R ios/build/Build/Products/Release-iphoneos/AnyCam.app Payload/
-          otool -L Payload/AnyCam.app/AnyCam | grep 'ScreenCaptureKit.*weak' # or it won't open before iOS 27
+          # Only in builds with Xcode 27. It must be optional, or the app won't open before iOS 27.
+          if otool -L Payload/AnyCam.app/AnyCam | grep ScreenCaptureKit; then
+            otool -L Payload/AnyCam.app/AnyCam | grep -q 'ScreenCaptureKit.*weak'
+          fi
           plutil -p Payload/AnyCam.app/PlugIns/AnyCamScreen.appex/Info.plist | grep -A4 NSExtension
           zip -qry AnyCam-unsigned.ipa Payload
 
@@ -81,7 +90,6 @@ jobs:
           path: AnyCam-unsigned.ipa
 
   simulator:
-    # Not xcode-27: the iOS 27 Simulator didn't get going there within 15 minutes. This job doesn't need its SDK.
     runs-on: macos-26
     timeout-minutes: 30
     steps:

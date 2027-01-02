@@ -107,9 +107,11 @@ In OBS (30.1 or newer):
 
 Good to know:
 
-- iOS 27 and newer share the screen at its full resolution. Older ones only give apps a picture about 890 pixels wide.
+- iOS gives screen sharing a picture about 890 pixels wide. Builds made with Xcode 27 also have **Try full resolution
+  (experimental)** under the button on iOS 27. It sends all pixels, but iOS may freeze it once you leave AnyCam.
 - OBS gets as many pixels as the window has. Tick **Full resolution for OBS** in the **Screen** tab to make the window as
   large as the phone's picture, even if it doesn't fit your monitor. The capture method above then still gets all of it.
+- If sharing stops by itself, `%APPDATA%\AnyCam\screen.log` on the PC says why.
 - Other windows may cover the screen window, but a minimized window freezes in OBS.
 - The PC plays your own voice back to you. To avoid that, choose another output for the microphone in the **Screen**
   tab, such as a monitor without speakers. OBS still gets it. To have the voice as its own OBS source, choose

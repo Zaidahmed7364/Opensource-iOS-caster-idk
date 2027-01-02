@@ -64,10 +64,17 @@ public sealed class ScreenSession : IAsyncDisposable
     /// <summary>The status or the picture's shape changed.</summary>
     public event Action? Changed;
 
+    /// <summary>What happened, for finding out why a connection ended.</summary>
+    public event Action<string>? Log;
+
     /// <summary>A message for the user.</summary>
     public event Action<string>? Notification;
 
-    private void Notify(string message) => Notification?.Invoke(message);
+    private void Notify(string message)
+    {
+        Log?.Invoke(message);
+        Notification?.Invoke(message);
+    }
 
     private void RequestKeyframe() => _connection?.Send(HostMessages.Keyframe());
 
@@ -108,7 +115,12 @@ public sealed class ScreenSession : IAsyncDisposable
         var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         connection.ControlReceived += OnControl;
         connection.MediaReceived += OnMedia;
-        connection.Closed += _ => closed.TrySetResult();
+        var reason = "The phone went silent";
+        connection.Closed += error =>
+        {
+            reason = error is null ? "Closed here" : $"Connection ended: {error.Message}";
+            closed.TrySetResult();
+        };
         _connection = connection;
         connection.Start();
         try
@@ -125,6 +137,7 @@ public sealed class ScreenSession : IAsyncDisposable
         }
         finally
         {
+            Log?.Invoke($"{reason}. Received {connection.BytesReceived / 1_000_000.0:0.0} MB");
             _connection = null;
             await connection.DisposeAsync().ConfigureAwait(false); // no more packets after this
             _video = null;
@@ -149,10 +162,12 @@ public sealed class ScreenSession : IAsyncDisposable
             switch (message.MessageType())
             {
                 case "hello":
+                    Log?.Invoke($"Connected to {message["app"]} {message["version"]} on iOS {message["os"]}");
                     SetStatus(ScreenStatus.Connected);
                     break;
                 case "video" when message.As<VideoStreamInfo>() is { } video:
                     _video = video;
+                    Log?.Invoke($"Picture {video.Width}x{video.Height}, turned {video.Rotation}");
                     _engine.SetVideoStream(video);
                     ApplyRotation();
                     break;

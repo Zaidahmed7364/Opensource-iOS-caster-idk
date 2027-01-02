@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.IO;
 using AnyCam.Core.Media;
 using AnyCam.Core.Protocol;
 using AnyCam.Core.Session;
@@ -72,7 +73,11 @@ public sealed partial class ScreenViewModel : ObservableObject
     public void Start()
     {
         Engine = new MediaEngine(virtualCamera: false);
-        Engine.Error += message => Notification?.Invoke(message);
+        Engine.Error += message =>
+        {
+            WriteLog(message);
+            Notification?.Invoke(message);
+        };
         var (pixels, width, height) = SlateRenderer.Render(1080, 2340, "Phone screen",
             "Plug in the iPhone, open AnyCam on it and tap the button next to “Share the screen over USB”.", cameraIcon: false);
         Engine.SetSlate(pixels, width, height);
@@ -80,10 +85,35 @@ public sealed partial class ScreenViewModel : ObservableObject
         // Only phones on a cable: the shared screen isn't encrypted and never goes over the network.
         _session = new ScreenSession(Engine, () => _discovery.Endpoints.OfType<UsbEndpoint>()
             .Select(phone => phone with { Port = ProtocolConstants.ScreenPort }).ToList());
+        _session.Log += WriteLog;
         _session.Notification += message => Notification?.Invoke(message);
         _session.Changed += () => PictureChanged?.Invoke();
         ApplyAudio();
         Refresh();
+    }
+
+    private static readonly object LogLock = new();
+
+    /// <summary>Keeps %APPDATA%\AnyCam\screen.log, which starts over when it gets long.</summary>
+    private static void WriteLog(string message)
+    {
+        try
+        {
+            lock (LogLock)
+            {
+                Directory.CreateDirectory(AppSettings.Folder);
+                var file = new FileInfo(Path.Combine(AppSettings.Folder, "screen.log"));
+                var line = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {message}{Environment.NewLine}";
+                if (file.Exists && file.Length > 200_000)
+                    File.WriteAllText(file.FullName, line);
+                else
+                    File.AppendAllText(file.FullName, line);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Sharing works without it.
+        }
     }
 
     public async Task StopAsync()

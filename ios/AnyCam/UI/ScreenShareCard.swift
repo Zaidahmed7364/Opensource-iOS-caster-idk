@@ -6,7 +6,7 @@ struct ScreenShareCard: View {
     var body: some View {
         #if canImport(ScreenCaptureKit)
         if #available(iOS 27.0, *), ScreenCapture.isAvailable {
-            FullResolutionCard()
+            CardWithFullResolution()
         } else {
             BroadcastCard()
         }
@@ -18,39 +18,41 @@ struct ScreenShareCard: View {
 
 #if canImport(ScreenCaptureKit)
 @available(iOS 27.0, *)
-private struct FullResolutionCard: View {
+private struct CardWithFullResolution: View {
     @StateObject private var capture = ScreenCapture()
 
     var body: some View {
-        if let problem = capture.problem {
-            // The older way, in case the new one doesn't work on this iPhone.
-            BroadcastCard(note: "Full resolution didn't work: \(problem) This button shares a smaller picture.")
-        } else {
-            Card(text: capture.isSharing
-                ? "Your screen is being shared."
-                : "Open the screen window in AnyCam on your PC, then tap the button. The sheet also has the microphone switch.") {
-                Button {
-                    capture.isSharing ? capture.stop() : capture.askToStart()
-                } label: {
-                    Image(systemName: capture.isSharing ? "stop.fill" : "record.circle")
+        if capture.isSharing {
+            Card(text: "Your screen is being shared at full resolution.") {
+                Button(action: capture.stop) {
+                    Image(systemName: "stop.fill")
                         .font(.title2)
-                        .foregroundStyle(capture.isSharing ? .red : .white)
+                        .foregroundStyle(.red)
                         .frame(width: 52, height: 52)
                 }
-                .accessibilityLabel(capture.isSharing ? "Stop sharing" : "Share the screen")
+                .accessibilityLabel("Stop sharing")
+            }
+        } else {
+            VStack(spacing: 6) {
+                BroadcastCard()
+                Button("Try full resolution (experimental)", action: capture.askToStart)
+                    .font(.footnote)
+                if let problem = capture.problem {
+                    Text("Full resolution stopped: \(problem) Use the round button instead.")
+                        .font(.footnote)
+                        .foregroundStyle(.orange)
+                        .multilineTextAlignment(.center)
+                }
             }
         }
     }
 }
-
 #endif
 
 /// Uses the broadcast extension. iOS only lets its own button start that.
 private struct BroadcastCard: View {
-    var note = "Open the screen window in AnyCam on your PC, then tap the button. The sheet also has the microphone switch."
-
     var body: some View {
-        Card(text: note) {
+        Card(text: "Open the screen window in AnyCam on your PC, then tap the button. The sheet also has the microphone switch.") {
             BroadcastButton()
                 .accessibilityLabel("Share the screen")
         }

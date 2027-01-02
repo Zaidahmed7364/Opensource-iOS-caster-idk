@@ -1,10 +1,11 @@
-#if canImport(ScreenCaptureKit) // not in the Simulator
+#if canImport(ScreenCaptureKit) // needs Xcode 27, and isn't in the Simulator
 import AVFoundation
 import ScreenCaptureKit
 import UIKit
 
 /// Shares the whole screen from inside the app, at full resolution. iOS 27 and newer.
-/// Older ones use the broadcast extension in ScreenShare, which iOS only gives a smaller picture.
+/// Experimental: iOS may pause the app once another one is open, and the picture then freezes. So the
+/// broadcast extension in ScreenShare, which iOS keeps running but gives a smaller picture, is the default.
 @available(iOS 27.0, *)
 @MainActor
 final class ScreenCapture: NSObject, ObservableObject {
@@ -14,7 +15,9 @@ final class ScreenCapture: NSObject, ObservableObject {
     private let output = Output()
     private var stream: SCStream?
     private var streamer: ScreenStreamer?
-    private var usesAudioSession = false
+    private let silence = Silence()
+    private var watchdog: Timer?
+    private var lastTick = Date()
 
     static var isAvailable: Bool { SCContentSharingPicker.shared.isAvailable }
 
@@ -64,9 +67,7 @@ final class ScreenCapture: NSObject, ObservableObject {
         self.stream = stream
         self.streamer = streamer
         do {
-            if filter.isMicrophoneEnabled {
-                try useMicrophoneInBackground()
-            }
+            try silence.start(withMicrophone: filter.isMicrophoneEnabled)
             output.streamer = streamer
             try stream.addStreamOutput(output, type: .screen, sampleHandlerQueue: output.videoQueue)
             try stream.addStreamOutput(output, type: .audio, sampleHandlerQueue: output.audioQueue)
@@ -77,6 +78,7 @@ final class ScreenCapture: NSObject, ObservableObject {
             try await stream.startCapture()
             guard self.stream === stream else { return } // stopped while it was starting
             isSharing = true
+            watchForPauses()
         } catch {
             guard self.stream === stream else { return }
             finish()
@@ -84,13 +86,20 @@ final class ScreenCapture: NSObject, ObservableObject {
         }
     }
 
-    /// iOS keeps the microphone on behind other apps only for an app with an active audio session.
-    /// The options leave the sound of those apps as it is.
-    private func useMicrophoneInBackground() throws {
-        let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.playAndRecord, options: [.mixWithOthers, .defaultToSpeaker, .allowBluetoothA2DP])
-        try session.setActive(true)
-        usesAudioSession = true
+    /// A paused app can't tell that it is paused, only afterwards that time has passed.
+    private func watchForPauses() {
+        lastTick = Date()
+        watchdog = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, self.isSharing else { return }
+                let pause = Date().timeIntervalSince(self.lastTick)
+                self.lastTick = Date()
+                if pause > 5 {
+                    self.stop()
+                    self.problem = "iOS paused AnyCam for \(Int(pause)) seconds."
+                }
+            }
+        }
     }
 
     private func finish() {
@@ -101,16 +110,51 @@ final class ScreenCapture: NSObject, ObservableObject {
         streamer = nil
         SCContentSharingPicker.shared.isActive = false
         SCContentSharingPicker.shared.remove(self)
-        if usesAudioSession {
-            usesAudioSession = false
-            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-        }
+        silence.stop()
+        watchdog?.invalidate()
+        watchdog = nil
     }
 
     /// In pixels, upright.
     private static var screenSize: CGSize {
         let screen = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.screen }.first
         return screen?.nativeBounds.size ?? CGSize(width: 1080, height: 1920)
+    }
+
+    /// Plays nothing, because iOS doesn't pause an app that plays sound. Also keeps the microphone on behind
+    /// other apps. The options leave the sound of those apps as it is.
+    private final class Silence {
+        private var engine: AVAudioEngine?
+
+        func start(withMicrophone: Bool) throws {
+            let session = AVAudioSession.sharedInstance()
+            if withMicrophone {
+                try session.setCategory(.playAndRecord, options: [.mixWithOthers, .defaultToSpeaker, .allowBluetoothA2DP])
+            } else {
+                try session.setCategory(.playback, options: .mixWithOthers)
+            }
+            try session.setActive(true)
+
+            let engine = AVAudioEngine()
+            let source = AVAudioSourceNode { isSilence, _, _, buffers in
+                for buffer in UnsafeMutableAudioBufferListPointer(buffers) {
+                    memset(buffer.mData, 0, Int(buffer.mDataByteSize))
+                }
+                isSilence.pointee = false
+                return noErr
+            }
+            engine.attach(source)
+            engine.connect(source, to: engine.mainMixerNode, format: AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1))
+            try engine.start()
+            self.engine = engine
+        }
+
+        func stop() {
+            guard let engine else { return }
+            engine.stop()
+            self.engine = nil
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        }
     }
 
     /// Hands samples to the streamer on queues of its own.
